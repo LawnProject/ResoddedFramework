@@ -29,8 +29,8 @@ class GPUImage : public MemoryImage
 	void Init();
 
   public:
-	bool GenerateSurface();
-	void DeleteSurface();
+	virtual bool GenerateSurface();
+	virtual void DeleteSurface();
 	virtual void ReInit();
 	virtual void SetVideoMemory(bool wantVideoMemory);
 

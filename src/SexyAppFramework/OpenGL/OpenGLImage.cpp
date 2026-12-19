@@ -7,6 +7,7 @@
 #include "SexyAppBase.h"
 #include "PerfTimer.h"
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 #pragma warning(disable : 4005) // macro redefinition
 #pragma warning(disable : 4244) // conversion possible loss of data
@@ -194,21 +195,39 @@ void OpenGLImage::CreateImageBuffers()
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void OpenGLImage::SetupGenerics(GLuint theTexID, const std::vector<Vertex> &theVertices, GLShader *theShader, int theDrawMode, int blend)
+void OpenGLImage::SetupGenerics(GLuint theTexID, const std::vector<GLVertex> &theVertices, GLShader *theShader, int theDrawMode, int blend)
 {
 	mGLRenderer->ApplyBlendMode(mRenderer->ChooseBlendMode(theDrawMode));
 
-	theShader->Use();
-	theShader->SetUniform("uProjection", mProjection);
-	theShader->SetUniform("uUseTexture", (theTexID != 0));
-	theShader->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
-	glBindSampler(0, mGLRenderer->mCurrentUVWrapMode == TextureUVWrapMode::UV_CLAMP
-	                     ? mGLRenderer->mSamplers[blend ? GL_LINEAR : GL_NEAREST].mClamp
-	                     : mGLRenderer->mSamplers[blend ? GL_LINEAR : GL_NEAREST].mWrap);
+	glUseProgram(theShader->GetID());
+	SexyMatrix4 aMat;
+	memcpy(aMat.m, glm::value_ptr(mProjection), sizeof(aMat.m));
+	theShader->SetValue("uProjection", aMat);
+	theShader->SetValue("uUseTexture", (theTexID != 0));
+	theShader->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	GLuint aSamplerId = mGLRenderer->mCurrentUVWrapMode == TextureUVWrapMode::UV_CLAMP
+	                        ? mGLRenderer->mSamplers[blend ? GL_LINEAR : GL_NEAREST].mClamp
+	                        : mGLRenderer->mSamplers[blend ? GL_LINEAR : GL_NEAREST].mWrap;
+	glBindSampler(0, aSamplerId);
 
+	theShader->ApplyValues();
+	int aSlot = 1;
+	for (auto value : theShader->mValues)
+	{
+		if (std::holds_alternative<Image *>(value.second))
+		{
+			GPUImage *anInternalImage = (GPUImage *)std::get<Image *>(value.second);
+			GLuint aTexId = *(GLuint *)(anInternalImage->GetSurface());
+			glActiveTexture(GL_TEXTURE0 + aSlot);
+			glBindTexture(GL_TEXTURE_2D, aTexId);
+			glBindSampler(aSlot, aSamplerId);
+			glUniform1i(theShader->GetUniformLocation(value.first), aSlot);
+			aSlot++;
+		}
+	}
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, theTexID);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, theVertices.size() * sizeof(Vertex), theVertices.data());
+	glBufferSubData(GL_ARRAY_BUFFER, 0, theVertices.size() * sizeof(GLVertex), theVertices.data());
 	glDrawArrays(GL_TRIANGLES, 0, (GLsizei)theVertices.size());
 
 	glBindVertexArray(0);
@@ -240,19 +259,19 @@ void OpenGLImage::Init()
 		glBindVertexArray(gOpenGLImageVAO);
 		glBindBuffer(GL_ARRAY_BUFFER, gOpenGLImageVBO);
 
-		glBufferData(GL_ARRAY_BUFFER, MAX_VERTICES * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+		glBufferData(GL_ARRAY_BUFFER, MAX_VERTICES * sizeof(GLVertex), nullptr, GL_DYNAMIC_DRAW);
 
 		// position
 		glEnableVertexAttribArray(0);
-		glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, mPos));
+		glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(GLVertex), (void *)offsetof(GLVertex, mPos));
 
 		// texcoord
 		glEnableVertexAttribArray(1);
-		glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, mTexCoord));
+		glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(GLVertex), (void *)offsetof(GLVertex, mTexCoord));
 
 		// color
 		glEnableVertexAttribArray(2);
-		glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, mColor));
+		glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(GLVertex), (void *)offsetof(GLVertex, mColor));
 
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 		glBindVertexArray(0);
@@ -274,26 +293,26 @@ void OpenGLImage::ImplFillRect(const Rect &theRect, const Color &theColor, int t
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({
 	    p0, { 0, 0 },
          aColor
     });
 	aVertices.push_back({
-	    p1, { 0, 0 },
+	    p1, { 0, 1 },
          aColor
     });
 	aVertices.push_back({
-	    p2, { 0, 0 },
+	    p2, { 1, 1 },
          aColor
     });
 	aVertices.push_back({
-	    p2, { 0, 0 },
+	    p2, { 1, 1 },
          aColor
     });
 	aVertices.push_back({
-	    p3, { 0, 0 },
+	    p3, { 1, 0 },
          aColor
     });
 	aVertices.push_back({
@@ -319,23 +338,26 @@ void OpenGLImage::ImplDrawLine(
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, {}, aColor });
 	aVertices.push_back({ p1, {}, aColor });
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	mGLRenderer->ApplyBlendMode(mRenderer->ChooseBlendMode(theDrawMode));
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
-	aShaderToUse->Use();
-	aShaderToUse->SetUniform("uProjection", mProjection);
-	aShaderToUse->SetUniform("uUseTexture", 0);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	SexyMatrix4 aMat;
+	memcpy(aMat.m, glm::value_ptr(mProjection), sizeof(aMat.m));
+	aShaderToUse->SetValue("uProjection", aMat);
+	aShaderToUse->SetValue("uUseTexture", 0);
 	glBindSampler(0, mGLRenderer->mCurrentUVWrapMode == TextureUVWrapMode::UV_CLAMP
 	                     ? mGLRenderer->mSamplers[GL_NEAREST].mClamp
 	                     : mGLRenderer->mSamplers[GL_NEAREST].mWrap);
+	glUseProgram(aShaderToUse->GetID());
+	aShaderToUse->ApplyValues();
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, 0);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, aVertices.size() * sizeof(Vertex), aVertices.data());
+	glBufferSubData(GL_ARRAY_BUFFER, 0, aVertices.size() * sizeof(GLVertex), aVertices.data());
 	glDrawArrays(GL_LINES, 0, (GLsizei)aVertices.size());
 
 	glBindVertexArray(0);
@@ -354,23 +376,26 @@ void OpenGLImage::ImplDrawLineAA(
 	glm::vec4 aColor = { (float)theColor.mRed / 255.0f, (float)theColor.mGreen / 255.0f, (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, {}, aColor });
 	aVertices.push_back({ p1, {}, aColor });
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	mGLRenderer->ApplyBlendMode(mRenderer->ChooseBlendMode(theDrawMode));
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
-	aShaderToUse->Use();
-	aShaderToUse->SetUniform("uProjection", mProjection);
-	aShaderToUse->SetUniform("uUseTexture", 0);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	SexyMatrix4 aMat;
+	memcpy(aMat.m, glm::value_ptr(mProjection), sizeof(aMat.m));
+	aShaderToUse->SetValue("uProjection", aMat);
+	aShaderToUse->SetValue("uUseTexture", 0);
 	glBindSampler(0, mGLRenderer->mCurrentUVWrapMode == TextureUVWrapMode::UV_CLAMP
 	                     ? mGLRenderer->mSamplers[GL_LINEAR].mClamp
 	                     : mGLRenderer->mSamplers[GL_LINEAR].mWrap);
+	glUseProgram(aShaderToUse->GetID());
+	aShaderToUse->ApplyValues();
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, 0);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, aVertices.size() * sizeof(Vertex), aVertices.data());
+	glBufferSubData(GL_ARRAY_BUFFER, 0, aVertices.size() * sizeof(GLVertex), aVertices.data());
 	glDrawArrays(GL_LINES, 0, (GLsizei)aVertices.size());
 
 	glBindVertexArray(0);
@@ -411,7 +436,7 @@ void OpenGLImage::ImplBlt(
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -475,7 +500,7 @@ void OpenGLImage::ImplBltF(Image *theImage,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -545,7 +570,7 @@ void OpenGLImage::ImplBltRotated(Image *theImage,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -573,7 +598,7 @@ void OpenGLImage::ImplStretchBlt(Image *theImage,
 	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	if (theClipRect != Rect(0, 0, mWidth, mHeight))
 	{
 		glEnable(GL_SCISSOR_TEST);
@@ -605,7 +630,7 @@ void OpenGLImage::ImplStretchBlt(Image *theImage,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -635,7 +660,7 @@ void OpenGLImage::ImplBltMatrix(Image *theImage,
 	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	if (theClipRect != Rect(0, 0, mWidth, mHeight))
 	{
 		glEnable(GL_SCISSOR_TEST);
@@ -677,7 +702,7 @@ void OpenGLImage::ImplBltMatrix(Image *theImage,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -706,8 +731,8 @@ void OpenGLImage::ImplBltTrianglesTex(Image *theTexture,
 	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
-	std::vector<Vertex> aVertices;
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	std::vector<GLVertex> aVertices;
 	aVertices.reserve(theNumTriangles * 3);
 	glm::vec4 aColor = { (float)theColor.mRed / 255.0f,
 		                 (float)theColor.mGreen / 255.0f,
@@ -764,7 +789,7 @@ void OpenGLImage::ImplBltMirror(
 	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	int aTexID = static_cast<OpenGLTextureData *>(aImg->mGPUData)->GetTextureID();
 
 	glm::vec2 p0 = { theX, theY };
@@ -787,7 +812,7 @@ void OpenGLImage::ImplBltMirror(
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -815,7 +840,7 @@ void OpenGLImage::ImplStretchBltMirror(Image *theImage,
 	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	if (theClipRect != Rect(0, 0, mWidth, mHeight))
 	{
 		glEnable(GL_SCISSOR_TEST);
@@ -847,7 +872,7 @@ void OpenGLImage::ImplStretchBltMirror(Image *theImage,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });
@@ -872,7 +897,7 @@ void OpenGLImage::ImplBltRawTexture(void *theTexture,
 	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
-	aShaderToUse->SetUniform("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
+	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	GLuint aFilter = !fastStretch ? GL_LINEAR : GL_NEAREST;
 	if (theClipRect != Rect(0, 0, mWidth, mHeight))
 	{
@@ -905,7 +930,7 @@ void OpenGLImage::ImplBltRawTexture(void *theTexture,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
-	std::vector<Vertex> aVertices;
+	std::vector<GLVertex> aVertices;
 
 	aVertices.push_back({ p0, uv0, aColor });
 	aVertices.push_back({ p1, uv1, aColor });

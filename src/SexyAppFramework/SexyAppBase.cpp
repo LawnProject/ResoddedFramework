@@ -21,6 +21,9 @@
 #if SEXY_USE_OPENGL
 #include "OpenGL/OpenGLRenderer.h"
 #endif
+#if SEXY_USE_OPENGL
+#include "DirectX/DirectXRenderer.h"
+#endif
 #if SEXY_USE_CONTROLLER
 #include <SDL3/SDL_iostream.h>
 #include "gamecontrollerdb_generated.h"
@@ -2223,7 +2226,7 @@ bool SexyAppBase::DoUpdateFrames()
 
 bool gIsFailing = false;
 
-void SexyAppBase::Redraw(Rect *theClipRect)
+void SexyAppBase::Redraw()
 {
 	SEXY_AUTO_PERF("SexyAppBase::Redraw");
 
@@ -2239,8 +2242,10 @@ void SexyAppBase::Redraw(Rect *theClipRect)
 	mImGuiManager->Frame();
 #endif
 
+	mRenderer->Prepare();
+
 	static uint32_t aRetryTick = 0;
-	if (!mRenderer->Redraw(theClipRect))
+	if (!mRenderer->Flush())
 	{
 		Renderer::gRenderingPreDrawError = false; // something wrong happened!!!
 		if (!gIsFailing)
@@ -2318,6 +2323,7 @@ void SexyAppBase::Redraw(Rect *theClipRect)
 			aRetryTick = 0;
 		}
 	}
+	mRenderer->End();
 
 	mFPSFlipCount++;
 }
@@ -2513,7 +2519,7 @@ bool SexyAppBase::DrawDirtyStuff()
 
 	if (gIsFailing) // just try to reinit
 	{
-		Redraw(NULL);
+		Redraw();
 		mHasPendingDraw = false;
 		mLastDrawWasEmpty = true;
 		return false;
@@ -2590,7 +2596,7 @@ bool SexyAppBase::DrawDirtyStuff()
 		uint32_t aPreScreenBltTime = timeGetTime();
 		mLastDrawTick = aPreScreenBltTime;
 
-		Redraw(NULL);
+		Redraw();
 
 		// This is our one UpdateFTimeAcc if we are vsynched
 		UpdateFTimeAcc();
@@ -3954,10 +3960,13 @@ std::string SexyAppBase::NotifyCrashHook()
 bool SexyAppBase::TryCreateRenderer(RenderingBackend theBackend)
 {
 	bool anOpenGLWorks = false;
-	bool aSDL3Works = false;
+	bool aDirectXWorks = false;
 
 #if SEXY_USE_OPENGL
 	anOpenGLWorks = OpenGLRenderer::TestOpenGL(mWindow->mInternalWindow);
+#endif
+#if SEXY_USE_DIRECTX
+	aDirectXWorks = DirectXRenderer::TestDirectX(mWindow->mInternalWindow);
 #endif
 
 	switch (theBackend)
@@ -3967,6 +3976,15 @@ bool SexyAppBase::TryCreateRenderer(RenderingBackend theBackend)
 		if (anOpenGLWorks)
 		{
 			mRenderer = new OpenGLRenderer(this);
+			return true;
+		}
+		break;
+#endif
+#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX:
+		if (anOpenGLWorks)
+		{
+			mRenderer = new DirectXRenderer(this);
 			return true;
 		}
 		break;

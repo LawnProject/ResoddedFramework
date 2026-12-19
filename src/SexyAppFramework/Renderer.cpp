@@ -16,18 +16,21 @@ layout(location = 2) in vec4 aColor;
 uniform mat4 uProjection;
 
 out vec2 vTexCoord;
+out vec2 vPos;
 out vec4 vColor;
 
 void main() {
     gl_Position = uProjection * vec4(aPos, 0.0, 1.0);
     vTexCoord = aTex;
     vColor = aColor;
+	vPos = aPos;
 }
 )glsl";
 
 const char *Renderer::gDefaultFragmentShader = R"glsl(
 #version 330 core
 
+in vec2 vPos;
 in vec2 vTexCoord;
 in vec4 vColor;
 

@@ -1,26 +1,65 @@
 #pragma once
 
 #include <string>
+#include <variant>
+#include <unordered_map>
+#include "SexyMatrix.h"
+#include "Image.h"
 
 namespace Sexy
 {
-class SexyMatrix4;
+
+struct Vec2
+{
+	float x, y;
+};
+struct Vec4
+{
+	float x, y, z, w;
+};
+
+using ShaderValue = std::variant<int, unsigned int, float, Vec2, Vec4, SexyMatrix4, Image*>;
+
 
 class Shader
 {
   public:
 	Shader();
-	~Shader();
+	virtual ~Shader();
+
+	std::unordered_map<std::string, ShaderValue> mValues;
 
 	virtual bool LoadFromSource(const std::string &theVertShader, const std::string &theFragShader);
 
-	virtual void SetUniform(const std::string &name, int value) const = 0;
-	virtual void SetUniform(const std::string &name, unsigned int value) const = 0;
-	virtual void SetUniform(const std::string &name, float value) const = 0;
-	virtual void SetUniform(const std::string &name, const float &x, const float &y) const = 0;
-	virtual void SetUniform(const std::string &name, const float &x, const float &y, const float &z, const float &w) const = 0;
-	virtual void SetUniform(const std::string &name, const SexyMatrix4 &matrix) const = 0;
+	void SetValue(const std::string &name, int value)
+	{
+		mValues[name] = value;
+	}
+	void SetValue(const std::string &name, unsigned int value)
+	{
+		mValues[name] = value;
+	}
+	void SetValue(const std::string &name, float value)
+	{
+		mValues[name] = value;
+	}
+	void SetValue(const std::string &name, const float &x, const float &y)
+	{
+		mValues[name] = Vec2{ x, y };
+	}
+	void SetValue(const std::string &name, const float &x, const float &y, const float &z, const float &w)
+	{
+		mValues[name] = Vec4{ x, y, z, w };
+	}
+	void SetValue(const std::string &name, const SexyMatrix4 &m)
+	{
+		mValues[name] = m;
+	}
+	void SetValue(const std::string &name, Image* image)
+	{
+		mValues[name] = image;
+	}
 
-  private:
+	virtual void ApplyValues() = 0;
 };
 } // namespace Sexy

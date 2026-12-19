@@ -127,6 +127,9 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     USE_OGG_LIB
     SEXY_USE_OPENGL
 )
+if(WIN32)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_DIRECTX)
+endif()
 
 if(SEXY_USE_CONTROLLER)
     target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_CONTROLLER)

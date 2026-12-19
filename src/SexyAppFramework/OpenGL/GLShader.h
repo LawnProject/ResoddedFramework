@@ -8,13 +8,45 @@
 
 namespace Sexy
 {
+
+struct GLShaderActivator
+{
+	GLuint mUniformLocation;
+	void operator()(int value) const
+	{
+		glUniform1i(mUniformLocation, value);
+	}
+	void operator()(unsigned int value) const
+	{
+		glUniform1ui(mUniformLocation, value);
+	}
+	void operator()(float value) const
+	{
+		glUniform1f(mUniformLocation, value);
+	}
+	void operator()(Vec2 vec) const
+	{
+		glUniform2f(mUniformLocation, vec.x, vec.y);
+	}
+	void operator()(Vec4 vec) const
+	{
+		glUniform4f(mUniformLocation, vec.x, vec.y, vec.z, vec.w);
+	}
+	void operator()(SexyMatrix4 mat) const
+	{
+		glUniformMatrix4fv(mUniformLocation, 1, GL_FALSE, &mat.m[0][0]);
+	}
+	void operator()(Image* image) const
+	{
+		// ignore cause rendering handles these
+	}
+};
 class GLShader : public Shader
 {
   private:
-	GLuint mProgramID = 0;
+	GLuint mProgramID;
 
 	GLuint CompileShader(GLenum type, const std::string &source);
-	GLuint GetUniformLocation(const std::string &name) const;
 
   public:
 	GLShader();
@@ -22,19 +54,13 @@ class GLShader : public Shader
 
 	virtual bool LoadFromSource(const std::string &theVertShader, const std::string &theFragShader);
 
-	void Use() const;
 	GLuint GetID() const
 	{
 		return mProgramID;
 	}
 
-	virtual void SetUniform(const std::string &name, int value) const;
-	virtual void SetUniform(const std::string &name, unsigned int value) const;
-	virtual void SetUniform(const std::string &name, float value) const;
-	virtual void SetUniform(const std::string &name, const float &x, const float &y) const;
-	virtual void SetUniform(const std::string &name, const float &x, const float &y, const float &z, const float &w) const;
-	virtual void SetUniform(const std::string &name, const SexyMatrix4 &matrix) const;
-	virtual void SetUniform(const std::string &name, const glm::mat4 &matrix) const;
+	GLuint GetUniformLocation(const std::string &name) const;
+	virtual void ApplyValues();
 };
 
 } // namespace Sexy

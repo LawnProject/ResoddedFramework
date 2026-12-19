@@ -74,6 +74,9 @@ enum RenderingBackend
 #if SEXY_USE_OPENGL
 	BACKEND_OPENGL,
 #endif
+#if SEXY_USE_DIRECTX
+	BACKEND_DIRECTX,
+#endif
 	NUM_BACKENDS,
 };
 
@@ -83,13 +86,17 @@ const std::unordered_map<RenderingBackend, std::string> gRenderBackends = {
 	,
 	{ RenderingBackend::BACKEND_OPENGL, "OPENGL" }
 #endif
+#if SEXY_USE_DIRECTX
+	,
+	{ RenderingBackend::BACKEND_DIRECTX, "DIRECTX" }
+#endif
 };
 
 struct RenderingInfo
 {
 	int mTotalVideoMem;
 	int mFreeVideoMem;
-	int mUsedVideoMemory; //This is mostly used for backends that don't over the total or free amount -Electr0Gunner
+	int mUsedVideoMemory; //Most backends don't expose this...
 	int mNumTextures;
 };
 
@@ -188,17 +195,18 @@ class Renderer
 
 	virtual void Cleanup();
 
-	virtual bool PreDraw() = 0;
 	virtual void AddImage(Image *theImage);
 	virtual void RemoveImage(Image *theImage);
 	virtual void Remove3DData(MemoryImage *theImage) = 0;
 
-	virtual bool Redraw(Rect *theClipRect) = 0;
+	virtual void Prepare() = 0;
+	virtual bool Flush() = 0;
+	virtual void End() = 0;
 	virtual void SetVideoOnlyDraw(bool videoOnly) = 0;
 
 	Shader *GetCurrentShader();
 
-	virtual Shader *CreateShader(const std::string &theVertShader, const std::string &theFragShader) = 0;
+	virtual Shader *CreateShader(const std::string &theVertShader = gDefaultVertexShader, const std::string &theFragShader = gDefaultFragmentShader) = 0;
 	virtual void DeleteShader(Shader *theShader);
 
 	virtual GPUImage *NewGPUImage()

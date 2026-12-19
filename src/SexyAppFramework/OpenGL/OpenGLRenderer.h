@@ -31,7 +31,7 @@ const std::unordered_map<BlendMode, GLBlendFunc> gGLBlendDefines = {
      { GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE, GL_FUNC_ADD, GL_FUNC_ADD }                }
 };
 
-struct Vertex
+struct GLVertex
 {
 	glm::vec2 mPos;
 	glm::vec2 mTexCoord;
@@ -51,7 +51,7 @@ struct GLDrawCommand
 	GLuint mTextureID = 0;
 	BlendMode mBlendMode = BLENDMODE_NORMAL;
 	GLenum mFilterMode = GL_LINEAR;
-	std::vector<Vertex> mVertices;
+	std::vector<GLVertex> mVertices;
 	bool mHasClipRect = false;
 	Rect mClipRect;
 	TextureUVWrapMode mUVWrapMode = UV_CLAMP;
@@ -107,6 +107,7 @@ class OpenGLRenderer : public Renderer
 	bool InitGLContext();
 	bool InitBuffers();
 	void AddCommand(const GLDrawCommand &theCommand);
+
 	void ApplyBlendMode(BlendMode mode);
 
 	virtual Shader *CreateShader(const std::string &theVertShader, const std::string &theFragShader);
@@ -121,8 +122,7 @@ class OpenGLRenderer : public Renderer
 
 	virtual void Cleanup();
 
-	virtual bool PreDraw();
-	virtual bool Redraw(Rect *theClipRect);
+	virtual bool Flush();
 	virtual void SetVideoOnlyDraw(bool videoOnly);
 	virtual void Remove3DData(MemoryImage *theImage);
 
@@ -134,6 +134,9 @@ class OpenGLRenderer : public Renderer
 	virtual void UpdateViewport();
 	virtual bool Init();
 	virtual RendererError UpdateVSync();
+
+	virtual void Prepare();
+	virtual void End();
 
 	virtual bool CreateImageTexture(MemoryImage *theImage);
 	virtual bool RecoverBits(MemoryImage *theImage);
