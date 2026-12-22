@@ -199,7 +199,7 @@ void SettingsDialog::Draw(Graphics *g)
 
 	aY += mRendererList->mHeight + 30;
 
-	if (mApp->mRenderer->mCurrentBackend != mApp->mDesiredBackend)
+	if (mApp->mRenderer->mBackend != mApp->mDesiredBackend)
 	{
 		TodDrawString(g, "[SETTINGS_RENDERER_RESTART_NOTIF]", 20, aY, Sexy::FONT_BRIANNETOD12, Color::White,
 		              DrawStringJustification::DS_ALIGN_LEFT);
@@ -345,7 +345,7 @@ void SettingsDialog::ListClicked(int theId, int theIdx, int theClickCount)
 			mApp->RegistryWriteInteger("DesiredBackend", mApp->mDesiredBackend);
 			mApp->WriteToRegistry();
 
-			if (mApp->mDesiredBackend != mApp->mRenderer->mCurrentBackend)
+			if (mApp->mDesiredBackend != mApp->mRenderer->mBackend)
 			{
 				SexyString anInfoString =
 				    StrFormat("Rendering Backend has been changed to %s\nRestart the game to apply the changes",

@@ -28,7 +28,6 @@ void GPUImage::Init()
 	mVideoMemory = false;
 	mWantSurface = false;
 	mDrawToBits = false;
-	mSurfaceSet = false;
 
 	mLockCount = 0;
 }
@@ -131,18 +130,12 @@ void GPUImage::DeleteAllNonSurfaceData()
 
 void GPUImage::DeleteNativeData()
 {
-	if (mSurfaceSet)
-		return;
-
 	MemoryImage::DeleteNativeData();
 	DeleteSurface();
 }
 
 void GPUImage::DeleteExtraBuffers()
 {
-	if (mSurfaceSet)
-		return;
-
 	MemoryImage::DeleteExtraBuffers();
 	DeleteSurface();
 }
@@ -192,20 +185,17 @@ void GPUImage::DeleteSurface()
 {
 }
 
-void GPUImage::SetSurface(void *theSurface)
-{
-	mSurfaceSet = true;
-	mSurface = theSurface;
-	mWidth = 0;
-	mHeight = 0;
-}
-
 void *GPUImage::GetSurface()
 {
 	if (mSurface == nullptr)
 		GenerateSurface();
 
 	return mSurface;
+}
+
+void GPUImage::PreTextureDraw()
+{
+
 }
 
 bool GPUImage::PolyFill3D(const Point theVertices[],
@@ -246,7 +236,10 @@ void GPUImage::FillRect(const Rect &theRect, const Color &theColor, int theDrawM
 	}
 
 	if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplFillRect(theRect, theColor, theDrawMode);
+	}
 
 	DeleteAllNonSurfaceData();
 }
@@ -289,7 +282,10 @@ void GPUImage::DrawLine(double theStartX, double theStartY, double theEndX, doub
 	CommitBits();
 
 	if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplDrawLine(theStartX, theStartY, theEndX, theEndY, theColor, theDrawMode);
+	}
 
 	DeleteAllNonSurfaceData();
 }
@@ -333,7 +329,10 @@ void GPUImage::DrawLineAA(
 	CommitBits();
 
 	if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplDrawLineAA(theStartX, theStartY, theEndX, theEndY, theColor, theDrawMode);
+	}
 }
 
 void GPUImage::ImplBlt(Image *theImage, int theX, int theY, const Rect &theSrcRect, const Color &theColor, int theDrawMode)
@@ -367,7 +366,10 @@ void GPUImage::Blt(Image *theImage, int theX, int theY, const Rect &theSrcRect, 
 	}
 
 	if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplBlt(theImage, theX, theY, theSrcRect, theColor, theDrawMode);
+	}
 
 	DeleteAllNonSurfaceData();
 }
@@ -409,7 +411,11 @@ void GPUImage::BltF(Image *theImage,
 		return;
 	}
 	else if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplBltF(theImage, theX, theY, theSrcRect, theClipRect, theColor, theDrawMode);
+	}
+		
 }
 void GPUImage::ImplBltRotated(Image *theImage,
                               float theX,
@@ -463,10 +469,12 @@ void GPUImage::BltRotated(Image *theImage,
 		    theImage, theX, theY, theSrcRect, theClipRect, theColor, theDrawMode, theRot, theRotCenterX, theRotCenterY);
 		return;
 	}
-
-	ImplBltRotated(theImage, theX, theY, theSrcRect, theClipRect, theColor, theDrawMode, theRot, theRotCenterX, theRotCenterY);
-
-	DeleteAllNonSurfaceData();
+	if (!mNoLock)
+	{
+		PreTextureDraw();
+		ImplBltRotated(theImage, theX, theY, theSrcRect, theClipRect, theColor, theDrawMode, theRot, theRotCenterX, theRotCenterY);
+		DeleteAllNonSurfaceData();
+	}
 }
 void GPUImage::ImplStretchBlt(Image *theImage,
                               const Rect &theDestRect,
@@ -502,7 +510,11 @@ void GPUImage::StretchBlt(Image *theImage,
 		return;
 	}
 	if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplStretchBlt(theImage, theDestRect, theSrcRect, theClipRect, theColor, theDrawMode, fastStretch);
+	}
+		
 
 	DeleteAllNonSurfaceData();
 }
@@ -537,7 +549,11 @@ void GPUImage::BltMatrix(Image *theImage,
 		return;
 	}
 
-	ImplBltMatrix(theImage, x, y, theMatrix, theClipRect, theColor, theDrawMode, theSrcRect, blend);
+	if (!mNoLock)
+	{
+		PreTextureDraw();
+		ImplBltMatrix(theImage, x, y, theMatrix, theClipRect, theColor, theDrawMode, theSrcRect, blend);
+	}
 
 	DeleteAllNonSurfaceData();
 }
@@ -572,8 +588,11 @@ void GPUImage::BltTrianglesTex(Image *theTexture,
 		return;
 	}
 
-	ImplBltTrianglesTex(theTexture, theVertices, theNumTriangles, theClipRect, theColor, theDrawMode, tx, ty, blend);
-
+	if (!mNoLock)
+	{
+		PreTextureDraw();
+		ImplBltTrianglesTex(theTexture, theVertices, theNumTriangles, theClipRect, theColor, theDrawMode, tx, ty, blend);
+	}
 	DeleteAllNonSurfaceData();
 }
 
@@ -599,8 +618,10 @@ void GPUImage::BltMirror(
 	}
 
 	if (!mNoLock)
+	{
+		PreTextureDraw();
 		ImplBltMirror(theImage, theX, theY, theSrcRect, theColor, theDrawMode);
-
+	}
 	DeleteAllNonSurfaceData();
 }
 
@@ -633,8 +654,11 @@ void GPUImage::StretchBltMirror(Image *theImage,
 		return;
 	}
 
-	ImplStretchBltMirror(theImage, theDestRectOrig, theSrcRect, theClipRect, theColor, theDrawMode, fastStretch);
-
+	if (!mNoLock)
+	{
+		PreTextureDraw();
+		ImplStretchBltMirror(theImage, theDestRectOrig, theSrcRect, theClipRect, theColor, theDrawMode, fastStretch);
+	}
 	DeleteAllNonSurfaceData();
 }
 
@@ -668,7 +692,11 @@ void GPUImage::BltRawTexture(void *theTexture,
 		return;
 	}
 
-	ImplBltRawTexture(theTexture, theTexWidth, theTexHeight, theDestRect, theSrcRect, theClipRect, theColor, theDrawMode, true);
+	if (!mNoLock)
+	{
+		PreTextureDraw();
+		ImplBltRawTexture(theTexture, theTexWidth, theTexHeight, theDestRect, theSrcRect, theClipRect, theColor, theDrawMode, true);
+	}
 
 	DeleteAllNonSurfaceData();
 }
@@ -689,16 +717,35 @@ bool GPUImage::Check3D(Image *theImage)
 
 void GPUImage::PurgeBits()
 {
-	if (mSurfaceSet)
-		return;
-
 	mPurgeBits = true;
 
 	CommitBits();
 
-	if (mSurface != NULL)
+	if (!mApp->Is3DAccelerated())
 	{
-		GetBits();
-		DeleteSurface();
+		if ((mWantSurface) && (GenerateSurface()))
+		{
+			delete[] mBits;
+			mBits = NULL;
+
+			delete[] mColorIndices;
+			mColorIndices = NULL;
+
+			delete[] mColorTable;
+			mColorTable = NULL;
+
+			return;
+		}
 	}
+	else
+	{
+		if (mSurface != NULL)
+		{
+			GetBits();
+			if (!mWantSurface) // WE KINDA NEED THE SURFACE
+				DeleteSurface();
+		}
+	}
+
+	MemoryImage::PurgeBits();
 }

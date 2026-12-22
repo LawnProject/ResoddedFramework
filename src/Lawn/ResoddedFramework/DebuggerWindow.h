@@ -1,6 +1,6 @@
-#if LAWN_DEBUG_TOOLS
 
 #pragma once
+#if LAWN_DEBUG_TOOLS
 
 #include <SexyAppFramework/ImGui/ImGuiWindow.h>
 #include <Common/ConstEnums.h>
@@ -58,6 +58,7 @@ class DebuggerWindow : public ImGuiWindow
 	void DrawDebugTab();
 	void DrawAppTab();
 	void DrawReanimCache();
+	void DrawEngineTab();
 
 	static const char *SeedTypeName(int idx);
 	static const char *ZombieTypeName(int idx);

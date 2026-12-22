@@ -64,7 +64,7 @@ VideoWidget::~VideoWidget()
 	alDeleteBuffers(4, mVidAudioBuffers);
 	if (mVideoTexture)
 	{
-		switch (mApp->mRenderer->mCurrentBackend)
+		switch (mApp->mRenderer->mBackend)
 		{
 #if SEXY_USE_OPENGL
 		case RenderingBackend::BACKEND_OPENGL: {
@@ -121,7 +121,7 @@ void VideoWidget::LoadVideo(const SexyString &aPath)
 	}
 	mSwSContext = sws_getContext(mVidWidth, mVidHeight, (AVPixelFormat)mVideoFrame->format, mVidWidth, mVidHeight, AV_PIX_FMT_RGB0, SWS_BILINEAR, nullptr, nullptr, nullptr);
 
-	switch (mApp->mRenderer->mCurrentBackend)
+	switch (mApp->mRenderer->mBackend)
 	{
 #if SEXY_USE_OPENGL
 	case RenderingBackend::BACKEND_OPENGL: {
@@ -251,7 +251,7 @@ void VideoWidget::Update()
 			avcodec_send_packet(mVideoDecoder, &mPacket);
 			if (avcodec_receive_frame(mVideoDecoder, mVideoFrame) == 0)
 			{
-				switch (mApp->mRenderer->mCurrentBackend)
+				switch (mApp->mRenderer->mBackend)
 				{
 #if SEXY_USE_OPENGL
 				case RenderingBackend::BACKEND_OPENGL: {

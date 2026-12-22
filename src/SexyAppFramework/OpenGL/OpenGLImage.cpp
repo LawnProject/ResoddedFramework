@@ -136,25 +136,6 @@ bool OpenGLImage::GenerateSurface()
 	return true;
 }
 
-void OpenGLImage::SetSurface(void *theSurface) // this should be a texture id or something.
-{
-	mSurfaceSet = true;
-	mSurface = theSurface;
-	mTexID = *(GLuint *)theSurface;
-	if (mTexID != 0)
-	{
-		glBindTexture(GL_TEXTURE_2D, mTexID);
-		glGetTexImage(GL_TEXTURE_2D, 0, GL_BGRA, GL_UNSIGNED_BYTE, mBits);
-		glBindFramebuffer(GL_FRAMEBUFFER, mFBO);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mTexID, 0);
-		GLenum drawBuffers[1] = { GL_COLOR_ATTACHMENT0 };
-		glDrawBuffers(1, drawBuffers);
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
-	}
-
-	mNoLock = false;
-}
-
 bool OpenGLImage::LockSurface()
 {
 	mLockCount++;
@@ -328,8 +309,6 @@ void OpenGLImage::ImplFillRect(const Rect &theRect, const Color &theColor, int t
 void OpenGLImage::ImplDrawLine(
     double theStartX, double theStartY, double theEndX, double theEndY, const Color &theColor, int theDrawMode)
 {
-	PreTextureDraw();
-
 	glm::vec2 p0 = { theStartX, theStartY };
 	glm::vec2 p1 = { theEndX, theEndY };
 
@@ -368,8 +347,6 @@ void OpenGLImage::ImplDrawLine(
 void OpenGLImage::ImplDrawLineAA(
     double theStartX, double theStartY, double theEndX, double theEndY, const Color &theColor, int theDrawMode)
 {
-	PreTextureDraw();
-
 	glm::vec2 p0 = { theStartX, theStartY };
 	glm::vec2 p1 = { theEndX, theEndY };
 
@@ -410,8 +387,6 @@ void OpenGLImage::ImplBlt(
 
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
-
-	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	int aTexID = static_cast<OpenGLTextureData *>(aImg->mGPUData)->GetTextureID();
@@ -464,8 +439,6 @@ void OpenGLImage::ImplBltF(Image *theImage,
 
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
-
-	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 
@@ -527,8 +500,6 @@ void OpenGLImage::ImplBltRotated(Image *theImage,
 
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
-
-	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 
@@ -595,8 +566,6 @@ void OpenGLImage::ImplStretchBlt(Image *theImage,
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
 
-	PreTextureDraw();
-
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	if (theClipRect != Rect(0, 0, mWidth, mHeight))
@@ -656,8 +625,6 @@ void OpenGLImage::ImplBltMatrix(Image *theImage,
 
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
-
-	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
@@ -728,8 +695,6 @@ void OpenGLImage::ImplBltTrianglesTex(Image *theTexture,
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
 
-	PreTextureDraw();
-
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	std::vector<GLVertex> aVertices;
@@ -786,8 +751,6 @@ void OpenGLImage::ImplBltMirror(
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
 
-	PreTextureDraw();
-
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	int aTexID = static_cast<OpenGLTextureData *>(aImg->mGPUData)->GetTextureID();
@@ -836,8 +799,6 @@ void OpenGLImage::ImplStretchBltMirror(Image *theImage,
 
 	if (!mGLRenderer->CreateImageTexture(aImg))
 		return;
-
-	PreTextureDraw();
 
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
@@ -894,8 +855,6 @@ void OpenGLImage::ImplBltRawTexture(void *theTexture,
                                     int theDrawMode,
                                     bool fastStretch)
 {
-	PreTextureDraw();
-
 	GLShader *aShaderToUse = (GLShader *)mGLRenderer->GetCurrentShader();
 	aShaderToUse->SetValue("uBlendMode", mRenderer->ChooseBlendMode(theDrawMode) - 1);
 	GLuint aFilter = !fastStretch ? GL_LINEAR : GL_NEAREST;

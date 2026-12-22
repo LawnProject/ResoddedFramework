@@ -82,7 +82,7 @@ Renderer::Renderer(SexyAppBase *theApp) : mApp(theApp)
 	mGreenMask = (0xFFU << mGreenShift);
 	mBlueMask = (0xFFU << mBlueShift);
 	mCurrentUVWrapMode = UV_CLAMP;
-	mCurrentBackend = RenderingBackend::BACKEND_NONE;
+	mBackend = RenderingBackend::BACKEND_NONE;
 
 	mDefaultShader = nullptr;
 	mCurrentShader = nullptr;
@@ -169,7 +169,6 @@ TextureData::TextureData()
 	mHeight = 0;
 	mBitsChangedCount = 0;
 	mTexMemSize = 0;
-	mTexData = nullptr;
 }
 
 TextureData::~TextureData()

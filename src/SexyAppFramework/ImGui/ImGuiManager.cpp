@@ -7,6 +7,9 @@
 #if SEXY_USE_OPENGL
 #include "OpenGL/OpenGLRenderer.h"
 #endif
+#if SEXY_USE_DIRECTX
+#include "DirectX/DirectXRenderer.h"
+#endif
 
 using namespace Sexy;
 
@@ -23,11 +26,17 @@ ImGuiManager::~ImGuiManager()
 
 void ImGuiManager::Frame()
 {
-	switch (mApp->mRenderer->mCurrentBackend)
+	switch (mApp->mRenderer->mBackend)
 	{
 #if SEXY_USE_OPENGL
 	case RenderingBackend::BACKEND_OPENGL: {
 		ImGui_ImplOpenGL3_NewFrame();
+		break;
+	}
+#endif
+#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX: {
+		ImGui_ImplDX11_NewFrame();
 		break;
 	}
 #endif
@@ -47,7 +56,7 @@ void ImGuiManager::Frame()
 
 void ImGuiManager::Flush()
 {
-	switch (mApp->mRenderer->mCurrentBackend)
+	switch (mApp->mRenderer->mBackend)
 	{
 #if SEXY_USE_OPENGL
 	case RenderingBackend::BACKEND_OPENGL: {
@@ -70,6 +79,22 @@ void ImGuiManager::Flush()
 		break;
 	}
 #endif
+#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX: {
+
+		{
+			ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+			ImGuiIO &io = ImGui::GetIO();
+			if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
+			{
+				ImGui::UpdatePlatformWindows();
+				ImGui::RenderPlatformWindowsDefault();
+			}
+		}
+
+		break;
+	}
+#endif
 	}
 }
 
@@ -77,7 +102,7 @@ void ImGuiManager::Reset()
 {
 	mHasInitiated = false;
 
-	switch (mApp->mRenderer->mCurrentBackend)
+	switch (mApp->mRenderer->mBackend)
 	{
 #if SEXY_USE_OPENGL
 	case RenderingBackend::BACKEND_OPENGL: {
@@ -85,8 +110,14 @@ void ImGuiManager::Reset()
 		break;
 	}
 #endif
+#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX: {
+		ImGui_ImplDX11_Shutdown();
+		break;
+	}
+#endif
 	default:
-		mApp->Popup("INVALID RENDERING BACKEND GIVEN TO IMGUI");
+		mApp->Popup("Error - Invalid backend was given to ImGui");
 		break;
 	}
 	ImGui_ImplSDL3_Shutdown();
@@ -100,13 +131,17 @@ void ImGuiManager::Init()
 	ImGui::CreateContext();
 	ImGuiIO &io = ImGui::GetIO();
 #if SEXY_USE_OPENGL
-	if (mApp->mRenderer->mCurrentBackend == RenderingBackend::BACKEND_OPENGL)
+	if (mApp->mRenderer->mBackend == RenderingBackend::BACKEND_OPENGL)
+		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+#endif
+#if SEXY_USE_DIRECTX
+	if (mApp->mRenderer->mBackend == RenderingBackend::BACKEND_DIRECTX)
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 #endif
 	io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
 	(void)io;
 	ImGui::StyleColorsDark();
-	switch (mApp->mRenderer->mCurrentBackend)
+	switch (mApp->mRenderer->mBackend)
 	{
 #if SEXY_USE_OPENGL
 	case RenderingBackend::BACKEND_OPENGL: {
@@ -118,8 +153,18 @@ void ImGuiManager::Init()
 		}
 	}
 #endif
+#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX: {
+		{
+			DirectXRenderer *aRenderer = static_cast<DirectXRenderer *>(mApp->mRenderer);
+			ImGui_ImplSDL3_InitForD3D(mApp->mWindow->mInternalWindow);
+			ImGui_ImplDX11_Init(aRenderer->mDevice, aRenderer->mDeviceContext);
+			break;
+		}
+	}
+#endif
 	default:
-		mApp->Popup("INVALID RENDERING BACKEND GIVEN TO IMGUI");
+		mApp->Popup("Error - Invalid backend was given to ImGui");
 		break;
 	}
 	mHasInitiated = true;

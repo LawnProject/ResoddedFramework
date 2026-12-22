@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #define MAX_VERTICES 16384
+#define MAX_INDICES MAX_VERTICES * 6
 
 namespace Sexy
 {
@@ -103,9 +104,6 @@ struct RenderingInfo
 class TextureData
 {
   public:
-	//Use casting to your backend's texture format
-	void *mTexData;
-
 	int mWidth, mHeight;
 	int mBitsChangedCount;
 	int mTexMemSize;
@@ -120,10 +118,10 @@ class TextureData
 	}
 
 	// cast theRendererData to a struct that contains the needed variables for your texture creation
-	virtual void CreateTextures(MemoryImage *theImage, void *theRendererData)
+	virtual void CreateTextures(MemoryImage *theImage)
 	{
 	}
-	virtual void CheckCreateTextures(MemoryImage *theImage, void *theRendererData)
+	virtual void CheckCreateTextures(MemoryImage *theImage)
 	{
 	}
 };
@@ -144,7 +142,7 @@ class Renderer
 	int mRefreshRate;
 	bool mTriedToSetVSync;
 	int mMillisecondsPerFrame;
-	RenderingBackend mCurrentBackend;
+	RenderingBackend mBackend;
 
 	typedef std::set<MemoryImage *> ImageSet;
 	ImageSet mImageSet;
@@ -181,13 +179,13 @@ class Renderer
 
   public:
 	Renderer(SexyAppBase *theApp);
-	virtual ~Renderer() = 0;
+	virtual ~Renderer();
 
 	virtual std::string getBackendType()
 	{
 		for (auto backend : gRenderBackends)
 		{
-			if (backend.first == mCurrentBackend)
+			if (backend.first == mBackend)
 				return backend.second;
 		}
 		return "UNKNOWN";
@@ -206,7 +204,7 @@ class Renderer
 
 	Shader *GetCurrentShader();
 
-	virtual Shader *CreateShader(const std::string &theVertShader = gDefaultVertexShader, const std::string &theFragShader = gDefaultFragmentShader) = 0;
+	virtual Shader *CreateShader() = 0;
 	virtual void DeleteShader(Shader *theShader);
 
 	virtual GPUImage *NewGPUImage()
@@ -221,7 +219,7 @@ class Renderer
 
 	virtual uint32_t *CaptureFrameBuffer() = 0;
 
-	virtual void UpdateViewport() = 0;
+	virtual void Resize() = 0;
 	virtual bool Init() = 0;
 
 	virtual RendererError UpdateVSync() = 0;

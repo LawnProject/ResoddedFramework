@@ -16,7 +16,7 @@
 #if SEXY_USE_IMGUI
 #include <imgui/imgui.h>
 #include <imgui/imgui_impl_sdlrenderer3.h> //use SDL3 Renderer for the handler.
-#include <imgui/imgui_impl_sdl3.h>         //use SDL3 Renderer for the handler.
+#include <imgui/imgui_impl_sdl3.h>
 #endif
 
 #include <cpptrace/cpptrace.hpp>

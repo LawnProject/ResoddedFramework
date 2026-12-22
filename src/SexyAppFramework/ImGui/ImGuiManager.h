@@ -1,13 +1,14 @@
+#pragma once
 #if SEXY_USE_IMGUI
 
-#pragma once
-
 #include <vector>
-#include "../Renderer.h"
 #include <imgui/imgui.h>
 #include <imgui/imgui_impl_sdl3.h>
 #if SEXY_USE_OPENGL
 #include <imgui/imgui_impl_opengl3.h>
+#endif
+#if SEXY_USE_DIRECTX
+#include <imgui/imgui_impl_dx11.h>
 #endif
 
 namespace Sexy

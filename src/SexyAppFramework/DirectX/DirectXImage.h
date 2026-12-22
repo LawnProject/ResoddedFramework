@@ -2,31 +2,36 @@
 #if SEXY_USE_DIRECTX
 
 #include "GPUImage.h"
+#include "DirectXRenderer.h"
 
 namespace Sexy
 {
 
 class Renderer;
-class DirectXRenderer;
 class SysFont;
 
 class DirectXImage : public GPUImage
 {
   protected:
 	friend class SysFont;
-	void DeleteAllNonSurfaceData();
 
   public:
-	DirectXRenderer *mGLRenderer;
+	DirectXRenderer *mDXRenderer;
+
+	ID3D11Texture2D *mRenderTexture;
+	ID3D11RenderTargetView *mRenderTargetView;
+	ID3D11ShaderResourceView *mRenderTextureShaderView;
+	XMMATRIX mProjectionMatrix;
+	D3D11_VIEWPORT mViewport;
 
   private:
 	void Init();
+	void RenderToDXTarget(const DXDrawCommand& command); //because i don't want to write the same DX rendering code 400 times
 
   public:
 	bool GenerateSurface();
 	void DeleteSurface();
 
-	void *GetSurface();
 	virtual void BitsChanged();
 
   public:
@@ -36,9 +41,7 @@ class DirectXImage : public GPUImage
 
 	virtual bool LockSurface();
 	virtual bool UnlockSurface();
-	void CreateImageBuffers();
-	void PreTextureDraw();
-	virtual void SetSurface(void *theSurface);
+	virtual void PreTextureDraw();
 
 	virtual uint32_t *GetBits();
 

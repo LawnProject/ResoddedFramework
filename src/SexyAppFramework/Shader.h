@@ -20,16 +20,22 @@ struct Vec4
 
 using ShaderValue = std::variant<int, unsigned int, float, Vec2, Vec4, SexyMatrix4, Image*>;
 
+enum ShaderStage
+{
+	STAGE_VERTEX,
+	STAGE_FRAGMENT
+};
 
 class Shader
 {
   public:
-	Shader();
-	virtual ~Shader();
+	Shader() = default;
+	virtual ~Shader() {};
 
 	std::unordered_map<std::string, ShaderValue> mValues;
 
-	virtual bool LoadFromSource(const std::string &theVertShader, const std::string &theFragShader);
+	virtual bool AttachStage(ShaderStage theStage, const std::string &theSource) = 0;
+	virtual bool Finalize() = 0;
 
 	void SetValue(const std::string &name, int value)
 	{

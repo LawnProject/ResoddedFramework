@@ -9,6 +9,8 @@
     "openal-soft",
     "sdl3",
     "zlib",
-    "utfcpp"
+    "utfcpp",
+    "shaderc",
+    "spirv-cross"
   ]
 }

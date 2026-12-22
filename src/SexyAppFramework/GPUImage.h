@@ -17,7 +17,6 @@ class GPUImage : public MemoryImage
   public:
 	Renderer *mRenderer;
 	void *mSurface;
-	bool mSurfaceSet;
 	bool mNoLock;
 	bool mVideoMemory;
 	bool mWantSurface;
@@ -57,8 +56,7 @@ class GPUImage : public MemoryImage
 
 	virtual bool LockSurface();
 	virtual bool UnlockSurface();
-
-	virtual void SetSurface(void *theSurface);
+	virtual void PreTextureDraw();
 
 	virtual void Create(int theWidth, int theHeight);
 

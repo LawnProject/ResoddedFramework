@@ -1,8 +1,7 @@
+#pragma once
 #if SEXY_USE_OPENGL
 
-#pragma once
-
-#include "GPUImage.h"
+#include "../GPUImage.h"
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
@@ -49,7 +48,6 @@ class OpenGLImage : public GPUImage
 	virtual bool UnlockSurface();
 	void CreateImageBuffers();
 	void PreTextureDraw();
-	virtual void SetSurface(void *theSurface);
 
 	virtual uint32_t *GetBits();
 

@@ -31,7 +31,7 @@ uint64_t OpenGLRenderer::gGLUsedMemoryCount = 0;
 
 OpenGLRenderer::OpenGLRenderer(SexyAppBase *theApp) : Renderer(theApp)
 {
-	mCurrentBackend = RenderingBackend::BACKEND_OPENGL;
+	mBackend = RenderingBackend::BACKEND_OPENGL;
 }
 
 OpenGLRenderer::~OpenGLRenderer()
@@ -65,8 +65,19 @@ bool OpenGLRenderer::Init()
 	mApp->mVSyncBroken = aVSync == 0;
 	mCurrentShader = nullptr;
 
+	mDefaultShader = CreateShader();
+	mDefaultShader->AttachStage(STAGE_VERTEX, gDefaultVertexShader);
+	mDefaultShader->AttachStage(STAGE_FRAGMENT, gDefaultFragmentShader);
+	if (!mDefaultShader->Finalize())
+	{
+		printf("[SexyAppFramework] - Failed to compile the OpenGL default shaders\n");
+		DeleteShader(mDefaultShader);
+		return false;
+	}
+
 	mSceneBegun = true;
 	mTriedToSetVSync = true;
+	Resize();
 	return aResult;
 }
 
@@ -253,14 +264,6 @@ bool OpenGLRenderer::InitGLContext()
 	mSamplers[GL_LINEAR].mWrap = 0;
 	mSamplers[GL_LINEAR].mClamp = 0;
 
-	mDefaultShader = new GLShader();
-	if (!mDefaultShader->LoadFromSource(gDefaultVertexShader, gDefaultFragmentShader))
-	{
-		printf("[SexyAppFramework] - Failed to compile the OpenGL shaders\n");
-		DeleteShader(mDefaultShader);
-		return false;
-	}
-
 	SetVideoOnlyDraw(false);
 	return true;
 }
@@ -274,6 +277,10 @@ bool OpenGLRenderer::InitBuffers()
 	glBindBuffer(GL_ARRAY_BUFFER, mVBO);
 
 	glBufferData(GL_ARRAY_BUFFER, MAX_VERTICES * sizeof(GLVertex), nullptr, GL_DYNAMIC_DRAW);
+
+	glGenBuffers(1, &mEBO);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mEBO);
+	glBufferData(GL_ELEMENT_ARRAY_BUFFER, MAX_INDICES * sizeof(uint32_t), NULL, GL_DYNAMIC_DRAW);
 
 	// position
 	glEnableVertexAttribArray(0);
@@ -391,23 +398,16 @@ bool OpenGLRenderer::Flush()
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, cmd.mTextureID);
 		glBufferSubData(GL_ARRAY_BUFFER, 0, cmd.mVertices.size() * sizeof(GLVertex), cmd.mVertices.data());
-		glDrawArrays(cmd.mPrimitiveType, 0, (GLsizei)cmd.mVertices.size());
+		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, cmd.mIndices.size() * sizeof(uint32_t), cmd.mIndices.data());
+		glDrawElements(cmd.mPrimitiveType, cmd.mIndices.size(), GL_UNSIGNED_INT, nullptr);
 	}
 	mCommandBuffer.clear();
 	return !gRenderingPreDrawError;
 }
 
-Shader *OpenGLRenderer::CreateShader(const std::string &theVertShader, const std::string &theFragShader)
+Shader *OpenGLRenderer::CreateShader()
 {
-	GLShader *aShader = new GLShader();
-	bool aSuccess = aShader->LoadFromSource(theVertShader, theFragShader);
-	if (aSuccess)
-		return aShader;
-	else
-	{
-		DeleteShader(aShader);
-		return nullptr;
-	}
+	return new GLShader();
 }
 
 void OpenGLRenderer::ApplyBlendMode(BlendMode mode)
@@ -440,7 +440,7 @@ RenderingInfo OpenGLRenderer::GetRenderingInfo()
 	return anInfo;
 }
 
-void OpenGLRenderer::UpdateViewport()
+void OpenGLRenderer::Resize()
 {
 	if (SDL_GetCurrentThreadID() != SDL_GetThreadID(nullptr))
 		return;
@@ -507,7 +507,7 @@ bool OpenGLRenderer::CreateImageTexture(MemoryImage *theImage)
 	}
 
 	OpenGLTextureData *aData = static_cast<OpenGLTextureData *>(theImage->mGPUData);
-	aData->CheckCreateTextures(theImage, nullptr); //We don't need extra variables when creating OpenGL Textures
+	aData->CheckCreateTextures(theImage);
 
 	if (wantPurge)
 		theImage->PurgeBits();
@@ -586,30 +586,19 @@ void OpenGLTextureData::ReleaseTextures()
 	mHeight = 0;
 	if (mSourceIsFBO) //releasing is handled by the source
 		return;
-	if (mTexData != nullptr)
+	if (mTexID != 0)
 	{
-		GLuint aTexID = GetTextureID();
-		glDeleteTextures(1, &aTexID);
-		delete (GLuint *)mTexData;
+		glDeleteTextures(1, &mTexID);
 		mTexID = 0;
 	}
-
-	mTexData = nullptr;
 }
 
 GLuint OpenGLTextureData::GetTextureID()
 {
-	if (mTexID == 0)
-	{
-		if (mTexData == nullptr)
-			return 0;
-		GLuint aTexID = *(GLuint *)mTexData;
-		mTexID = aTexID;
-	}
 	return mTexID;
 }
 
-void OpenGLTextureData::CreateTextures(MemoryImage *theImage, void *theRendererData)
+void OpenGLTextureData::CreateTextures(MemoryImage *theImage)
 {
 	if (mSourceIsFBO)
 		return;
@@ -656,51 +645,71 @@ void OpenGLTextureData::CreateTextures(MemoryImage *theImage, void *theRendererD
 	}
 	else if (mBitsChangedCount != theImage->mBitsChangedCount && !mSourceIsFBO)
 	{
-		void *bits = theImage->GetBits();
-		if (bits)
+		void *aBits = theImage->GetBits();
+		if (aBits)
 		{
 			glBindTexture(GL_TEXTURE_2D, mTexID);
 			glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, aWidth, aHeight, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, bits);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, aWidth, aHeight, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, aBits);
 		}
 		else
 		{
-			//todo: log error
+			printf("[SexyAppFramework] - Tried to update GPU pixels of an image with no bits\n");
 		}
 	}
 
 	mWidth = theImage->mWidth;
 	mHeight = theImage->mHeight;
 	mBitsChangedCount = theImage->mBitsChangedCount;
-	if (mTexData != nullptr)
-		delete mTexData;
-	mTexData = new GLuint(mTexID);
 	mTexMemSize = mWidth * mHeight * 4; //Using ARGB
 	OpenGLRenderer::gGLUsedMemoryCount += mTexMemSize;
 }
 
-void OpenGLTextureData::CheckCreateTextures(MemoryImage *theImage, void *theRendererData)
+void OpenGLTextureData::CheckCreateTextures(MemoryImage *theImage)
 {
 	if (GetTextureID() != 0)
 	{
 		if (mWidth != theImage->mWidth || mHeight != theImage->mHeight || mBitsChangedCount != theImage->mBitsChangedCount)
-			CreateTextures(theImage, theRendererData);
+			CreateTextures(theImage);
 		return;
 	}
-	CreateTextures(theImage, theRendererData);
+	CreateTextures(theImage);
 }
 
 //Rendering
 
 void OpenGLRenderer::AddCommand(const GLDrawCommand &theCommand)
 {
-	mCommandBuffer.push_back(theCommand);
-
+	if (mCommandBuffer.size() == 0 || true)
+	{
+		mCommandBuffer.push_back(theCommand);
+		return;
+	}
 	if (theCommand.mShader != mDefaultShader)
 	{
+		mCommandBuffer.push_back(theCommand);
 		Prepare();
 		Flush();
+		return;
 	}
+	GLDrawCommand &aLastCommand = mCommandBuffer.back();
+	if (aLastCommand.mPrimitiveType != theCommand.mPrimitiveType ||
+	    aLastCommand.mTextureID != theCommand.mTextureID ||
+	    aLastCommand.mBlendMode != theCommand.mBlendMode ||
+	    aLastCommand.mFilterMode != theCommand.mFilterMode ||
+	    aLastCommand.mHasClipRect != theCommand.mHasClipRect ||
+	    (aLastCommand.mHasClipRect && theCommand.mHasClipRect && (aLastCommand.mClipRect.mX != theCommand.mClipRect.mX || aLastCommand.mClipRect.mY != theCommand.mClipRect.mY || aLastCommand.mClipRect.mWidth != theCommand.mClipRect.mWidth || aLastCommand.mClipRect.mHeight != theCommand.mClipRect.mHeight)) ||
+	    aLastCommand.mUVWrapMode != theCommand.mUVWrapMode ||
+	    aLastCommand.mShader != theCommand.mShader)
+		mCommandBuffer.push_back(theCommand);
+	else
+	{
+		uint32_t lastSize = (uint32_t)aLastCommand.mVertices.size();
+		aLastCommand.mVertices.insert(aLastCommand.mVertices.end(), theCommand.mVertices.begin(), theCommand.mVertices.end());
+		for (uint32_t idx : theCommand.mIndices)
+			aLastCommand.mIndices.push_back(lastSize + idx);
+	}
+
 }
 
 void OpenGLRenderer::Prepare()
@@ -710,10 +719,12 @@ void OpenGLRenderer::Prepare()
 	glBindFramebuffer(GL_FRAMEBUFFER, mFBO);
 	glBindVertexArray(mVAO);
 	glBindBuffer(GL_ARRAY_BUFFER, mVBO);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mEBO);
 }
 
 void OpenGLRenderer::End()
 {
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	glDisable(GL_SCISSOR_TEST);
@@ -723,7 +734,6 @@ void OpenGLRenderer::End()
 	glBlitFramebuffer(0, 0, mWidth, mHeight, mPresentationRect.mX, mPresentationRect.mY,
 	                  mPresentationRect.mX + mPresentationRect.mWidth,
 	                  mPresentationRect.mY + mPresentationRect.mHeight, GL_COLOR_BUFFER_BIT, mApp->mScreenFiltering == MODE_LINEAR ? GL_LINEAR : GL_NEAREST);
-
 
 #if SEXY_USE_IMGUI
 	mApp->mImGuiManager->Flush();
@@ -751,6 +761,7 @@ void OpenGLRenderer::Blt(Image *theImage,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mFilterMode = linearFilter ? GL_LINEAR : GL_NEAREST;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theX, theY };
 	glm::vec2 p1 = { theX + theSrcRect.mWidth, theY };
@@ -775,9 +786,7 @@ void OpenGLRenderer::Blt(Image *theImage,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }
@@ -807,6 +816,7 @@ void OpenGLRenderer::BltClipF(Image *theImage,
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theX, theY };
 	glm::vec2 p1 = { theX + theSrcRect.mWidth, theY };
@@ -831,9 +841,7 @@ void OpenGLRenderer::BltClipF(Image *theImage,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }
@@ -858,6 +866,7 @@ void OpenGLRenderer::BltMirror(Image *theImage,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mFilterMode = linearFilter ? GL_LINEAR : GL_NEAREST;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theX, theY };
 	glm::vec2 p1 = { theX + theSrcRect.mWidth, theY };
@@ -884,9 +893,7 @@ void OpenGLRenderer::BltMirror(Image *theImage,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }
@@ -916,6 +923,7 @@ void OpenGLRenderer::StretchBlt(Image *theImage,
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theDestRect.mX, theDestRect.mY };
 	glm::vec2 p1 = { theDestRect.mX + theDestRect.mWidth, theDestRect.mY };
@@ -945,9 +953,7 @@ void OpenGLRenderer::StretchBlt(Image *theImage,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }
@@ -979,6 +985,7 @@ void OpenGLRenderer::BltRotated(Image *theImage,
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mShader = (GLShader *)GetCurrentShader();
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theX, theY };
 	glm::vec2 p1 = { theX + theSrcRect.mWidth, theY };
@@ -1010,9 +1017,7 @@ void OpenGLRenderer::BltRotated(Image *theImage,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }
@@ -1045,6 +1050,7 @@ void OpenGLRenderer::BltTransformed(Image *theImage,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mFilterMode = linearFilter ? GL_LINEAR : GL_NEAREST;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	float aWidth = static_cast<float>(theSrcRect.mWidth);
 	float aHeight = static_cast<float>(theSrcRect.mHeight);
@@ -1081,9 +1087,7 @@ void OpenGLRenderer::BltTransformed(Image *theImage,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }
@@ -1108,6 +1112,7 @@ void OpenGLRenderer::DrawLine(
 	    {},
 	    color
     });
+	aCmd.mIndices = { 0, 1 };
 
 	AddCommand(aCmd);
 }
@@ -1120,6 +1125,7 @@ void OpenGLRenderer::FillRect(const Rect &theRect, const Color &theColor, int th
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theRect.mX, theRect.mY };
 	glm::vec2 p1 = { theRect.mX + theRect.mWidth, theRect.mY };
@@ -1139,9 +1145,7 @@ void OpenGLRenderer::FillRect(const Rect &theRect, const Color &theColor, int th
 	aCmd.mVertices.push_back({ p0, { uv0 }, aColor });
 	aCmd.mVertices.push_back({ p1, { uv1 }, aColor });
 	aCmd.mVertices.push_back({ p2, { uv2 }, aColor });
-	aCmd.mVertices.push_back({ p2, { uv2 }, aColor });
 	aCmd.mVertices.push_back({ p3, { uv3 }, aColor });
-	aCmd.mVertices.push_back({ p0, { uv0 }, aColor });
 
 	AddCommand(aCmd);
 }
@@ -1165,6 +1169,33 @@ void OpenGLRenderer::DrawTriangle(
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
+	Color aP1Color = Color(p1.color);
+	Color aP2Color = Color(p2.color);
+	Color aP3Color = Color(p3.color);
+
+	glm::vec4 aColor1 = { (float)aP1Color.mRed / 255.0f,
+		                  (float)aP1Color.mGreen / 255.0f,
+		                  (float)aP1Color.mBlue / 255.0f,
+		                  (float)aP1Color.mAlpha / 255.0f };
+
+	glm::vec4 aColor2 = { (float)aP2Color.mRed / 255.0f,
+		                  (float)aP2Color.mGreen / 255.0f,
+		                  (float)aP2Color.mBlue / 255.0f,
+		                  (float)aP2Color.mAlpha / 255.0f };
+
+	glm::vec4 aColor3 = { (float)aP3Color.mRed / 255.0f,
+		                  (float)aP3Color.mGreen / 255.0f,
+		                  (float)aP3Color.mBlue / 255.0f,
+		                  (float)aP3Color.mAlpha / 255.0f };
+
+	//Like the "documentation" wants
+	if (p1.color == 0)
+		aColor1 = { 1, 1, 1, 1 };
+	if (p2.color == 0)
+		aColor2 = { 1, 1, 1, 1 };
+	if (p3.color == 0)
+		aColor3 = { 1, 1, 1, 1 };
+
 	aCmd.mVertices.push_back({
 	    vert0, { p1.u, p1.v },
          aColor
@@ -1177,6 +1208,7 @@ void OpenGLRenderer::DrawTriangle(
 	    vert2, { p3.u, p3.v },
          aColor
     });
+	aCmd.mIndices = { 0, 1, 2 };
 
 	AddCommand(aCmd);
 }
@@ -1210,6 +1242,33 @@ void OpenGLRenderer::DrawTriangleTex(const TriVertex &p1,
 		                 (float)theColor.mBlue / 255.0f,
 		                 (float)theColor.mAlpha / 255.0f };
 
+	Color aP1Color = Color(p1.color);
+	Color aP2Color = Color(p2.color);
+	Color aP3Color = Color(p3.color);
+
+	glm::vec4 aColor1 = { (float)aP1Color.mRed / 255.0f,
+		                  (float)aP1Color.mGreen / 255.0f,
+		                  (float)aP1Color.mBlue / 255.0f,
+		                  (float)aP1Color.mAlpha / 255.0f };
+
+	glm::vec4 aColor2 = { (float)aP2Color.mRed / 255.0f,
+		                  (float)aP2Color.mGreen / 255.0f,
+		                  (float)aP2Color.mBlue / 255.0f,
+		                  (float)aP2Color.mAlpha / 255.0f };
+
+	glm::vec4 aColor3 = { (float)aP3Color.mRed / 255.0f,
+		                  (float)aP3Color.mGreen / 255.0f,
+		                  (float)aP3Color.mBlue / 255.0f,
+		                  (float)aP3Color.mAlpha / 255.0f };
+
+	//Like the "documentation" wants
+	if (p1.color == 0)
+		aColor1 = { 1, 1, 1, 1 };
+	if (p2.color == 0)
+		aColor2 = { 1, 1, 1, 1 };
+	if (p3.color == 0)
+		aColor3 = { 1, 1, 1, 1 };
+
 	aCmd.mVertices.push_back({
 	    vert0, { p1.u, p1.v },
          aColor
@@ -1222,6 +1281,7 @@ void OpenGLRenderer::DrawTriangleTex(const TriVertex &p1,
 	    vert2, { p3.u, p3.v },
          aColor
     });
+	aCmd.mIndices = { 0, 1, 2 };
 
 	AddCommand(aCmd);
 }
@@ -1246,6 +1306,7 @@ void OpenGLRenderer::DrawTrianglesTex(const TriVertex theVertices[][3],
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	int anIndex = 0;
 
 	glm::vec4 aColor = { (float)theColor.mRed / 255.0f,
 		                 (float)theColor.mGreen / 255.0f,
@@ -1278,6 +1339,8 @@ void OpenGLRenderer::DrawTrianglesTex(const TriVertex theVertices[][3],
 			    { tv.u, tv.v },
 			    aVertColor
             });
+			aCmd.mIndices.push_back(anIndex);
+			anIndex++;
 		}
 	}
 
@@ -1353,6 +1416,7 @@ void OpenGLRenderer::BltRawTexture(void *theTexture,
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theDestRect.mX, theDestRect.mY };
 	glm::vec2 p1 = { theDestRect.mX + theDestRect.mWidth, theDestRect.mY };
@@ -1377,9 +1441,7 @@ void OpenGLRenderer::BltRawTexture(void *theTexture,
 	aCmd.mVertices.push_back({ p0, uv0, aColor });
 	aCmd.mVertices.push_back({ p1, uv1, aColor });
 	aCmd.mVertices.push_back({ p2, uv2, aColor });
-	aCmd.mVertices.push_back({ p2, uv2, aColor });
 	aCmd.mVertices.push_back({ p3, uv3, aColor });
-	aCmd.mVertices.push_back({ p0, uv0, aColor });
 
 	AddCommand(aCmd);
 }

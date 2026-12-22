@@ -1,7 +1,7 @@
 #pragma once
 #if SEXY_USE_OPENGL
-#include "Renderer.h"
-#include "OpenGL/GLShader.h"
+#include "../Renderer.h"
+#include "GLShader.h"
 #include <glm/glm.hpp>
 #include <glad/glad.h>
 #include <SDL3/SDL_video.h>
@@ -52,6 +52,7 @@ struct GLDrawCommand
 	BlendMode mBlendMode = BLENDMODE_NORMAL;
 	GLenum mFilterMode = GL_LINEAR;
 	std::vector<GLVertex> mVertices;
+	std::vector<uint32_t> mIndices;
 	bool mHasClipRect = false;
 	Rect mClipRect;
 	TextureUVWrapMode mUVWrapMode = UV_CLAMP;
@@ -79,8 +80,8 @@ class OpenGLTextureData : public TextureData
 
 	virtual void ReleaseTextures();
 
-	virtual void CreateTextures(MemoryImage *theImage, void *theRendererData);
-	virtual void CheckCreateTextures(MemoryImage *theImage, void *theRendererData);
+	virtual void CreateTextures(MemoryImage *theImage);
+	virtual void CheckCreateTextures(MemoryImage *theImage);
 };
 
 class OpenGLRenderer : public Renderer
@@ -89,6 +90,7 @@ class OpenGLRenderer : public Renderer
   public:
 	GLuint mVAO;
 	GLuint mVBO;
+	GLuint mEBO;
 	GLuint mFBO;
 	GLuint mFBOTexture;
 	SDL_GLContext mContext;
@@ -110,7 +112,7 @@ class OpenGLRenderer : public Renderer
 
 	void ApplyBlendMode(BlendMode mode);
 
-	virtual Shader *CreateShader(const std::string &theVertShader, const std::string &theFragShader);
+	virtual Shader *CreateShader();
 	virtual void DeleteShader(Shader *theShader);
 
 	virtual GPUImage *NewGPUImage()
@@ -131,7 +133,7 @@ class OpenGLRenderer : public Renderer
 
 	virtual RenderingInfo GetRenderingInfo();
 
-	virtual void UpdateViewport();
+	virtual void Resize();
 	virtual bool Init();
 	virtual RendererError UpdateVSync();
 

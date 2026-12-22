@@ -1,10 +1,12 @@
 #pragma once
 
+#if SEXY_USE_OPENGL
+
 #include <string>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
-#include <Shader.h>
-#include <SexyMatrix.h>
+#include "../Shader.h"
+#include "../SexyMatrix.h"
 
 namespace Sexy
 {
@@ -52,7 +54,10 @@ class GLShader : public Shader
 	GLShader();
 	~GLShader();
 
-	virtual bool LoadFromSource(const std::string &theVertShader, const std::string &theFragShader);
+	virtual bool AttachStage(ShaderStage theStage, const std::string &theSource);
+	virtual bool Finalize();
+
+	std::unordered_map<ShaderStage, GLuint> mAttachedIds;
 
 	GLuint GetID() const
 	{
@@ -64,3 +69,5 @@ class GLShader : public Shader
 };
 
 } // namespace Sexy
+
+#endif

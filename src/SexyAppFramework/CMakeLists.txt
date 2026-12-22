@@ -78,6 +78,7 @@ if(WIN32)
         swresample.lib
         swscale.lib
     )
+    target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_DIRECTX)
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(PkgConfig REQUIRED)
@@ -127,8 +128,19 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     USE_OGG_LIB
     SEXY_USE_OPENGL
 )
-if(WIN32)
-    target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_DIRECTX)
+
+if(WIN32) #add more checks here when we add renderers to include gslang and spirv to convert shaders
+
+    find_package(unofficial-shaderc CONFIG REQUIRED)
+    find_package(spirv_cross_core CONFIG REQUIRED)
+    find_package(spirv_cross_glsl CONFIG REQUIRED)
+    find_package(spirv_cross_hlsl CONFIG REQUIRED)
+    target_link_libraries(${PROJECT_NAME} PUBLIC
+        unofficial::shaderc::shaderc
+        spirv-cross-core
+        spirv-cross-glsl
+        spirv-cross-hlsl
+    )
 endif()
 
 if(SEXY_USE_CONTROLLER)

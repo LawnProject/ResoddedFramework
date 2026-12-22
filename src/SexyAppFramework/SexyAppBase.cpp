@@ -3388,7 +3388,7 @@ void SexyAppBase::ShowMemoryUsage()
 		aDesc = "Unsupported";
 
 	aStr +=
-	    StrFormat("Current Rendering Backend: %s\n", gRenderBackends.find(mRenderer->mCurrentBackend)->second.c_str());
+	    StrFormat("Current Rendering Backend: %s\n", gRenderBackends.find(mRenderer->mBackend)->second.c_str());
 	aStr += StrFormat("3D-Mode is %s (3D is %s on this system)\n\n", Is3DAccelerated() ? "On" : "Off", aDesc);
 
 	aStr += StrFormat("Num Images: %d\n", (int)mMemoryImageSet.size());
@@ -3868,7 +3868,7 @@ bool SexyAppBase::ProcessDeferredMessages(bool singleMessage)
 						mWidgetManager->MarkAllDirty();
 					}
 					RehupFocus();
-					mRenderer->UpdateViewport();
+					mRenderer->Resize();
 					mWidgetManager->Resize(mScreenBounds, mRenderer->mPresentationRect);
 				}
 				break;
@@ -4230,28 +4230,9 @@ void SexyAppBase::SwitchScreenMode(bool wantWindowed, bool is3d, bool force)
 	// Set 3d acceleration preference
 	Set3DAcclerated(is3d, false);
 
-	// Always make the app windowed when playing demos, in order to
-	//  make it easier to track down bugs.  We place this after the
-	//  sanity check just so things get re-initialized and stuff
-	//if (mPlayingDemoBuffer)
-	//	wantWindowed = true;
-
 	mIsWindowed = wantWindowed;
 
-	MakeWindow();
-	/*
-	// We need to do this check to allow IE to get focus instead of
-	//  stealing it away for ourselves
-	if (!mIsOpeningURL)
-	{
-		::ShowWindow(mHWnd, SW_NORMAL);
-		::SetForegroundWindow(mHWnd);
-	}
-	else
-	{
-		// Show it but don't activate it
-		::ShowWindow(mHWnd, SW_SHOWNOACTIVATE);
-	}*/
+	SDL_SetWindowFullscreen(mWindow->mInternalWindow, !mIsWindowed);
 
 	if (mSoundManager != NULL)
 	{
@@ -4847,7 +4828,7 @@ int SexyAppBase::InitRenderer()
 		mScreenBounds.mY = (mHeight - mRenderer->mHeight) / 2;
 		mScreenBounds.mWidth = mRenderer->mWidth;
 		mScreenBounds.mHeight = mRenderer->mHeight;
-		mRenderer->UpdateViewport();
+		mRenderer->Resize();
 		mWidgetManager->Resize(mScreenBounds, mRenderer->mPresentationRect);
 		PostRendererInitHook();
 	}

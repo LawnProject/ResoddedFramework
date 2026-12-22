@@ -18,6 +18,11 @@
 #include <TodLib/TodStringFile.h>
 #if SEXY_USE_OPENGL
 #include <glad/glad.h>
+#include <SexyAppFramework/OpenGL/OpenGLRenderer.h>
+#endif
+#if SEXY_USE_DIRECTX
+#include <dxgidebug.h>
+#include <SexyAppFramework/DirectX/DirectXRenderer.h>
 #endif
 
 using namespace Sexy;
@@ -230,11 +235,15 @@ ImTextureID GetImGuiTexID(void *theSurface)
 	if (!theSurface)
 		return (ImTextureID)0;
 
-	switch (gLawnApp->mRenderer->mCurrentBackend)
+	switch (gLawnApp->mRenderer->mBackend)
 	{
 #if SEXY_USE_OPENGL
 	case RenderingBackend::BACKEND_OPENGL:
 		return (ImTextureID)(uintptr_t)(*(GLuint *)(theSurface));
+#endif
+#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX:
+		return (ImTextureID)(uintptr_t)(ID3D11ShaderResourceView *)theSurface;
 #endif
 	default:
 		return (ImTextureID)0;
@@ -311,6 +320,11 @@ void DebuggerWindow::Update()
 		if (ImGui::BeginTabItem("Reanimation Cache"))
 		{
 			DrawReanimCache();
+			ImGui::EndTabItem();
+		}
+		if (ImGui::BeginTabItem("Engine"))
+		{
+			DrawEngineTab();
 			ImGui::EndTabItem();
 		}
 		ImGui::EndTabBar();
@@ -1190,6 +1204,42 @@ void DebuggerWindow::DrawAppTab()
 		            mApp->mPlayerInfo->mCoins,
 		            mApp->mPlayerInfo->mLevel);
 	}
+}
+
+// ─── Engine panel ───────────────────────────────────────────────
+void DebuggerWindow::DrawEngineTab()
+{
+	ImGui::SeparatorText("Backend");
+	switch (mApp->mRenderer->mBackend)
+	{
+		#if SEXY_USE_DIRECTX
+	case RenderingBackend::BACKEND_DIRECTX:
+		{
+			ImGui::Text("Current backend: DirectX 11");
+			DirectXRenderer *aNativeRenderer = (DirectXRenderer *)mApp->mRenderer;
+#if DEBUG
+			if (ImGui::Button("Output DirectX Device Report to Visual Studio"))
+			    aNativeRenderer->mDebugger->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
+#endif
+			break;
+		}
+
+		#endif
+		#if SEXY_USE_OPENGL
+	case RenderingBackend::BACKEND_OPENGL: 
+		{
+		    ImGui::Text("Current backend: OpenGL");
+		    OpenGLRenderer *aNativeRenderer = (OpenGLRenderer *)mApp->mRenderer;
+		    break;
+	    }
+#endif
+	default:
+		ImGui::Text("Invalid renderer backend");
+		
+	}
+
+	ImGui::SeparatorText("General");
+	ImGui::Text("Loaded Textures: %d", mApp->mRenderer->mImageSet.size());
 }
 
 #endif
