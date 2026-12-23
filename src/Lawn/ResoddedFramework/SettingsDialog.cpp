@@ -65,7 +65,7 @@ SettingsDialog::SettingsDialog(LawnApp *theApp)
 
 	mSaveFileButton = MakeButton(SETTINGS_OPEN_SAVE_FOLDER, this, "[SETTINGS_OPEN_USERDATA_FOLDER]");
 
-	mApplyButton = MakeButton(SETTINGS_BACK, this, "[SETTINGS_BACK]");
+	mApplyButton = MakeButton(SETTINGS_APPLY, this, "[SETTINGS_APPLY]");
 
 	mRendererList = new ListWidget(SETTINGS_RENDER_LIST, Sexy::FONT_PICO129, this);
 	mRendererList->SetColors(gUserListWidgetColors, LENGTH(gUserListWidgetColors));
@@ -307,7 +307,8 @@ void SettingsDialog::ButtonDepress(int theId)
 {
 	switch (theId)
 	{
-	case SettingsDialog::SETTINGS_BACK: {
+	case SettingsDialog::SETTINGS_APPLY: {
+		ApplySettings();
 		mApp->KillDialog(mId);
 		break;
 	}
@@ -410,14 +411,20 @@ bool SettingsDialog::IsCurrentWindowSizeInList()
 	return false;
 }
 
+void SettingsDialog::ApplySettings()
+{
+	mApp->mWaitForVSync = mVSyncCheckbox->IsChecked();
+	mApp->mRenderer->UpdateVSync(); // just for OpenGL. DirectX has the VSync in the SwapChain->Present() function
+	mApp->SwitchScreenMode(!mFullscreenCheckbox->IsChecked(), true, false);
+	mApp->mIs3D = mHighQualityCheckbox->IsChecked();
+}
+
 void SettingsDialog::CheckboxChecked(int theId, bool checked)
 {
 	switch (theId)
 	{
 	case SettingsDialog::SETTINGS_VSYNC: {
-		mApp->mWaitForVSync = checked;
-		RendererError anError = mApp->mRenderer->UpdateVSync();
-		if (anError == RendererError::ERROR_VSYNC)
+		if (!mApp->mRenderer->HasFeature(RenderFeature::FEATURE_VSYNC))
 		{
 			mVSyncCheckbox->SetChecked(!checked, false);
 			SexyString aFailString = StrFormat("V-Sync couldn't be toggled %s\n\nYour video card does not\nmeet the "
@@ -439,14 +446,6 @@ void SettingsDialog::CheckboxChecked(int theId, bool checked)
 
 			mFullscreenCheckbox->SetChecked(true, false);
 		}
-		else
-		{
-			mApp->SwitchScreenMode(!mFullscreenCheckbox->IsChecked(), true, false);
-		}
-		break;
-
-	case SettingsDialog::SETTINGS_HIGHQUALITY:
-		mApp->mIs3D = mHighQualityCheckbox->IsChecked();
 		break;
 	}
 }

@@ -1,8 +1,8 @@
 [SETTINGS_HEADER]
 Settings
 
-[SETTINGS_BACK]
-Back
+[SETTINGS_APPLY]
+Apply
 
 [SETTINGS_BUTTON]
 More

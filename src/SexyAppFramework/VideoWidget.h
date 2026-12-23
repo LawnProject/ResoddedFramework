@@ -2,6 +2,7 @@
 
 #include "Widget.h"
 #include <AL/al.h>
+#include <deque>
 extern "C"
 {
 #include <libavformat/avformat.h>
@@ -13,6 +14,17 @@ extern "C"
 namespace Sexy
 {
 class SexyAppBase;
+
+struct VideoQueuedFrame
+{
+	std::vector<uint8_t> mPixels;
+	double mPresentationTimeStamp;
+};
+
+struct AudioQueuedSamples
+{
+	std::vector<int16_t> mSamples;
+};
 
 class VideoWidget : public Widget
 {
@@ -33,9 +45,14 @@ class VideoWidget : public Widget
 	virtual void Draw(Graphics *g);
 	virtual void Update();
 
-	double GetAudioClock();
-
 	double GetFrameTime();
+
+	void QueueVideoFrame();
+	void QueueAudioFrame();
+
+	void DecodeVideoPacket(AVPacket* thePacket);
+	void DecodeAudioPacket(AVPacket *thePacket);
+	void ProcessQueue();
 
   private:
 	void *mVideoTexture;
@@ -58,10 +75,16 @@ class VideoWidget : public Widget
 	int mAudioStreamIndex;
 	SwrContext *mSwrContext;
 	ALuint mVidAudioSource;
-	ALuint mVidAudioBuffers[4];
-	int mAudioChannels;
+	ALuint mVidAudioBuffers[16];
 	ALenum mAudioFormat;
 	int64_t mPlayStartTick;
-	double mPrebufferDuration = 0.0;
+
+	int mSamplesPlayed;
+	float mAudioQueuedDuration;
+	bool mFinishedProcessing;
+
+	std::deque<ALuint> mFreeAudioBuffers;
+	std::deque<VideoQueuedFrame> mQueuedVideoFrames;
+	std::deque<AudioQueuedSamples> mQueuedAudio;
 };
 } // namespace Sexy

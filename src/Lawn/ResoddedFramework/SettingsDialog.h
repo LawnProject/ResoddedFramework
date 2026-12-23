@@ -23,7 +23,7 @@ class SettingsDialog : public LawnDialog, public Sexy::CheckboxListener, public 
   protected:
 	enum
 	{
-		SETTINGS_BACK,
+		SETTINGS_APPLY,
 		SETTINGS_VSYNC,
 		SETTINGS_FULLSCREEN,
 		SETTINGS_HIGHQUALITY,
@@ -59,6 +59,7 @@ class SettingsDialog : public LawnDialog, public Sexy::CheckboxListener, public 
 	virtual void ButtonDepress(int theId);
 	virtual void ListClicked(int theId, int theIdx, int theClickCount);
 	bool IsCurrentWindowSizeInList();
+	void ApplySettings();
 
 	void CheckboxChecked(int theId, bool checked);
 };

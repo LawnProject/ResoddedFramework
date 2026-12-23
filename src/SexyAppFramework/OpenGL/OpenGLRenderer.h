@@ -136,6 +136,7 @@ class OpenGLRenderer : public Renderer
 	virtual void Resize();
 	virtual bool Init();
 	virtual RendererError UpdateVSync();
+	virtual bool HasFeature(RenderFeature theFeature);
 
 	virtual void Prepare();
 	virtual void End();

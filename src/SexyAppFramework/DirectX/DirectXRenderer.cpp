@@ -14,6 +14,7 @@
 #if SEXY_USE_IMGUI
 #include "ImGui/ImGuiManager.h"
 #endif
+#include <dxgi1_5.h>
 
 using namespace Sexy;
 
@@ -410,10 +411,10 @@ bool DirectXRenderer::Init()
 	if (SUCCEEDED(mDevice->QueryInterface(__uuidof(IDXGIDevice), (void **)&aDXGIDevice)))
 	{
 		IDXGIAdapter *aDXGIAdapter = nullptr;
-		if (SUCCEEDED(aDXGIDevice->GetParent(__uuidof(IDXGIDevice), (void **)&aDXGIAdapter)))
+		if (SUCCEEDED(aDXGIDevice->GetParent(__uuidof(IDXGIAdapter), (void **)&aDXGIAdapter)))
 		{
 			IDXGIFactory *aDXGIFactory = nullptr;
-			if (SUCCEEDED(aDXGIDevice->GetParent(__uuidof(IDXGIFactory), (void **)&aDXGIFactory)))
+			if (SUCCEEDED(aDXGIAdapter->GetParent(__uuidof(IDXGIFactory), (void **)&aDXGIFactory)))
 			{
 				aDXGIFactory->MakeWindowAssociation(aSwapChainDesc.OutputWindow, DXGI_MWA_NO_ALT_ENTER);
 				aDXGIFactory->Release();
@@ -684,7 +685,7 @@ bool DirectXRenderer::Init()
 	mDeviceContext->ClearRenderTargetView(mRenderView, aClearColor);
 
 	mSceneBegun = true;
-	mTriedToSetVSync = true;
+	mTriedToSetVSync = true; // can't really check
 	Resize();
 	SetVideoOnlyDraw(false);
 
@@ -820,7 +821,7 @@ void DirectXRenderer::End()
 
 	mDeviceContext->PSSetShaderResources(0, 1, &mRenderTextureShaderView);
 
-	ID3D11SamplerState *aSampler = mApp->mScreenFiltering == MODE_LINEAR ? mSamplers[UV_CLAMP].mLinearSampler : mSamplers[UV_CLAMP].mPointSampler;
+	ID3D11SamplerState* aSampler = mApp->mScreenFiltering == MODE_LINEAR ? mSamplers[UV_CLAMP].mLinearSampler : mSamplers[UV_CLAMP].mPointSampler;
 	mDeviceContext->PSSetSamplers(0, 1, &aSampler);
 
 	UINT stride = sizeof(DXVertex), offset = 0;
@@ -829,32 +830,32 @@ void DirectXRenderer::End()
 	mDeviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	mDeviceContext->DrawIndexed(6, 0, 0);
 	UINT aSyncInterval = mApp->mWaitForVSync ? 1 : 0;
-	UINT aPresentFlags = (aSyncInterval == 0 && mApp->mIsWindowed) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+	UINT aPresentFlags = aSyncInterval == 0 ? DXGI_PRESENT_ALLOW_TEARING : 0;
 
-#if SEXY_USE_IMGUI
+	#if SEXY_USE_IMGUI
 	mApp->mImGuiManager->Flush();
-#endif
+	#endif
 	mSwapChain->Present(aSyncInterval, aPresentFlags);
 }
 
-void DirectXRenderer::DeleteTexture(void *theTexture)
+void DirectXRenderer::DeleteTexture(void* theTexture)
 {
-	DXTextureResult *aData = static_cast<DXTextureResult *>(theTexture);
+	DXTextureResult* aData = static_cast<DXTextureResult*>(theTexture);
 	aData->mTexture->Release();
 	aData->mTextureView->Release();
 	delete aData;
 }
 
-GPUImage *DirectXRenderer::NewGPUImage()
+GPUImage* DirectXRenderer::NewGPUImage()
 {
 	return new DirectXImage(this);
 }
 
-void *DirectXRenderer::CreateTexture(
-    void *thePixels, int theWidth, int theHeight, RawPixelFormat thePixelFormat, int theAlignment)
+void* DirectXRenderer::CreateTexture(
+	void* thePixels, int theWidth, int theHeight, RawPixelFormat thePixelFormat, int theAlignment)
 {
-	ID3D11Texture2D *aTexture;
-	ID3D11ShaderResourceView *aTextureView;
+	ID3D11Texture2D* aTexture;
+	ID3D11ShaderResourceView* aTextureView;
 	D3D11_TEXTURE2D_DESC aTextureDesc = {};
 	aTextureDesc.Height = theHeight;
 	aTextureDesc.Width = theWidth;
@@ -885,11 +886,12 @@ void *DirectXRenderer::CreateTexture(
 	hr = mDevice->CreateShaderResourceView(aTexture, &aShaderResourceDesc, &aTextureView);
 	if (FAILED(hr))
 	{
+		aTexture->Release();
 		printf("[SexyAppFramework] - DirectX CreateShaderResourceView failed\n");
 		return nullptr;
 	}
 
-	DXTextureResult *aResult = new DXTextureResult();
+	DXTextureResult* aResult = new DXTextureResult();
 	aResult->mTexture = aTexture;
 	aResult->mTextureView = aTextureView;
 	return aResult;
@@ -900,6 +902,40 @@ RenderingInfo DirectXRenderer::GetRenderingInfo()
 	return RenderingInfo();
 }
 
+bool DirectXRenderer::HasFeature(RenderFeature theFeature)
+{
+	switch (theFeature)
+	{
+	case RenderFeature::FEATURE_VSYNC:
+	{
+		BOOL aAllowVSync = false;
+		IDXGIDevice* aDXGIDevice = nullptr;
+		if (SUCCEEDED(mDevice->QueryInterface(__uuidof(IDXGIDevice), (void**)&aDXGIDevice)))
+		{
+			IDXGIAdapter* aDXGIAdapter = nullptr;
+			if (SUCCEEDED(aDXGIDevice->GetParent(__uuidof(IDXGIAdapter), (void **)&aDXGIAdapter)))
+			{
+				IDXGIFactory* aDXGIFactory = nullptr;
+				if (SUCCEEDED(aDXGIAdapter->GetParent(__uuidof(IDXGIFactory), (void **)&aDXGIFactory)))
+				{
+					IDXGIFactory5* aDXGIFactory5 = nullptr;
+					if (SUCCEEDED(aDXGIFactory->QueryInterface(__uuidof(**(&aDXGIFactory5)), (void **)&aDXGIFactory5)))
+					{
+						aDXGIFactory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &aAllowVSync, sizeof(aAllowVSync));
+						aDXGIFactory5->Release();
+					}
+					aDXGIFactory->Release();
+				}
+				aDXGIAdapter->Release();
+			}
+			aDXGIDevice->Release();
+		}
+		return aAllowVSync;
+	}
+	default:
+		return false;
+	}
+}
 void DirectXRenderer::Resize()
 {
 	if (SDL_GetCurrentThreadID() != SDL_GetThreadID(nullptr))
@@ -998,9 +1034,14 @@ bool DirectXRenderer::RecoverBits(MemoryImage *theImage)
 	if (aData->mBitsChangedCount != theImage->mBitsChangedCount) // bits have changed since texture was created
 		return false;
 
-	D3D11_TEXTURE2D_DESC aDesc{};
-	mRenderTexture->GetDesc(&aDesc);
-	D3D11_TEXTURE2D_DESC aStageDesc = aDesc;
+	D3D11_TEXTURE2D_DESC aStageDesc = {};
+	aStageDesc.Height = theImage->mHeight;
+	aStageDesc.Width = theImage->mWidth;
+	aStageDesc.MipLevels = 1;
+	aStageDesc.ArraySize = 1;
+	aStageDesc.Format = theImage->mGPUFlags & ImageFlag_UseA4R4G4B4 ? DXGI_FORMAT_B4G4R4A4_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+	aStageDesc.SampleDesc.Count = 1;
+	aStageDesc.SampleDesc.Quality = 0;
 	aStageDesc.Usage = D3D11_USAGE_STAGING;
 	aStageDesc.BindFlags = 0;
 	aStageDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;

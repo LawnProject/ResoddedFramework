@@ -3765,7 +3765,7 @@ bool SexyAppBase::ProcessDeferredMessages(bool singleMessage)
 						break;
 					}
 
-					int x = anEvent.button.x;
+ 					int x = anEvent.button.x;
 					int y = anEvent.button.y;
 					if (!(x >= mRenderer->mPresentationRect.mX &&
 					      x < mRenderer->mPresentationRect.mX + mRenderer->mPresentationRect.mWidth &&

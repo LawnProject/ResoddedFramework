@@ -46,12 +46,6 @@ bool OpenGLRenderer::Init()
 		Cleanup();
 
 	aResult = InitGLContext() && InitBuffers();
-	const SDL_DisplayMode *aMode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(mApp->mWindow->mInternalWindow));
-	mRefreshRate = aMode->refresh_rate;
-	if (!mRefreshRate)
-		mRefreshRate = 60;
-	mMillisecondsPerFrame = 1000 / mRefreshRate;
-
 	if (!mTriedToSetVSync)
 	{
 		if (!SDL_GL_SetSwapInterval(mApp->mWaitForVSync ? 1 : 0))
@@ -568,6 +562,24 @@ void *OpenGLRenderer::CreateTexture(void *thePixels, int theWidth, int theHeight
 	gGLTextureCount++;
 	GLuint *aTexPtr = new GLuint(aTexID);
 	return aTexPtr;
+}
+
+bool OpenGLRenderer::HasFeature(RenderFeature theFeature)
+{
+	switch (theFeature)
+	{
+	case RenderFeature::FEATURE_VSYNC:
+	{
+		int anOGSync = 0;
+		SDL_GL_GetSwapInterval(&anOGSync);
+		bool aWorks = SDL_GL_SetSwapInterval(1);
+		SDL_GL_SetSwapInterval(anOGSync);
+		return aWorks;
+	}
+		
+	default:
+		return false;
+	}
 }
 
 // OpenGLTextureData

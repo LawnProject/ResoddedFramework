@@ -1,5 +1,6 @@
 #include "Renderer.h"
 #include "SexyAppBase.h"
+#include "Window.h"
 #include "Graphics.h"
 
 using namespace Sexy;
@@ -67,8 +68,12 @@ Renderer::Renderer(SexyAppBase *theApp) : mApp(theApp)
 	mScreenImage = nullptr;
 	mSceneBegun = false;
 	mTriedToSetVSync = false;
-	mMillisecondsPerFrame = 0;
-	mRefreshRate = 0;
+
+	const SDL_DisplayMode *aMode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(mApp->mWindow->mInternalWindow));
+	mRefreshRate = aMode->refresh_rate;
+	if (!mRefreshRate)
+		mRefreshRate = 60;
+	mMillisecondsPerFrame = 1000 / mRefreshRate;
 
 	mRedBits = 8;
 	mGreenBits = 8;

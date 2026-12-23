@@ -69,6 +69,11 @@ enum OutputFilteringMode
 	NUM_MODES,
 };
 
+enum RenderFeature
+{
+	FEATURE_VSYNC,
+};
+
 enum RenderingBackend
 {
 	BACKEND_NONE = 0,
@@ -223,6 +228,8 @@ class Renderer
 	virtual bool Init() = 0;
 
 	virtual RendererError UpdateVSync() = 0;
+
+	virtual bool HasFeature(RenderFeature theFeature) = 0;
 
 	virtual RenderingInfo GetRenderingInfo() = 0;
 
