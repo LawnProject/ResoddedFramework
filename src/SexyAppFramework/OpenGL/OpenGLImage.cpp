@@ -38,7 +38,8 @@ OpenGLImage::~OpenGLImage()
 	if (mTexID != 0)
 	{
 		glDeleteTextures(1, &mTexID);
-		OpenGLRenderer::gGLTextureCount--;
+		Renderer::gTextureCount--;
+		Renderer::gUsedMemoryCount -= mWidth * mHeight * sizeof(uint32_t);
 	}
 
 	if (mFBO != 0)
@@ -128,7 +129,7 @@ bool OpenGLImage::GenerateSurface()
 
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, mWidth, mHeight, 0, GL_BGRA, GL_UNSIGNED_BYTE, mBits);
 	glGenerateMipmap(GL_TEXTURE_2D);
-	OpenGLRenderer::gGLTextureCount++;
+	Renderer::gTextureCount++;
 	mSurface = new GLuint(mTexID);
 
 	UnlockSurface();
@@ -257,6 +258,15 @@ void OpenGLImage::Init()
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 		glBindVertexArray(0);
 	}
+}
+
+void OpenGLImage::Clear()
+{
+	if (mFBO == 0)
+		return;
+	glBindFramebuffer(GL_FRAMEBUFFER, mFBO);
+	float aClearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	glClearBufferfv(GL_COLOR, 0, aClearColor);
 }
 
 void OpenGLImage::ImplFillRect(const Rect &theRect, const Color &theColor, int theDrawMode)

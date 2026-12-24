@@ -130,8 +130,6 @@ class DirectXRenderer : public Renderer
 	virtual void DeleteTexture(void *theTexture);
 	virtual void *CreateTexture(void *thePixels, int theWidth, int theHeight);
 
-	virtual RenderingInfo GetRenderingInfo();
-
 	virtual void Resize();
 	virtual bool Init();
 	virtual RendererError UpdateVSync();

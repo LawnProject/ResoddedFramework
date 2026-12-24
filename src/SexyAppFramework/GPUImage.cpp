@@ -73,6 +73,11 @@ void GPUImage::FillScanLinesWithCoverage(Span *theSpans,
 	Blt(&aTempImage, l, t, Rect(0, 0, r - l + 1, b - t + 1), Color::White, theDrawMode);
 }
 
+void GPUImage::Clear()
+{
+	BitsChanged();
+}
+
 void GPUImage::Create(int theWidth, int theHeight)
 {
 	delete[] mBits;

@@ -78,9 +78,7 @@ const std::unordered_map<RenderingBackend, std::string> gRenderBackends = {
 
 struct RenderingInfo
 {
-	int mTotalVideoMem;
-	int mFreeVideoMem;
-	int mUsedVideoMemory; //Most backends don't expose this...
+	int mUsedVideoMemory;
 	int mNumTextures;
 };
 
@@ -135,7 +133,6 @@ class Renderer
 	typedef std::list<SexyMatrix3> TransformStack;
 	TransformStack mTransformStack;
 
-	static std::string mErrorString;
 	std::recursive_mutex mCritSect;
 
 	GPUImage *mScreenImage;
@@ -208,7 +205,7 @@ class Renderer
 
 	virtual bool HasFeature(RenderFeature theFeature) = 0;
 
-	virtual RenderingInfo GetRenderingInfo() = 0;
+	virtual RenderingInfo GetRenderingInfo();
 
 	virtual bool CreateImageTexture(MemoryImage *theImage) = 0;
 	virtual bool RecoverBits(MemoryImage *theImage) = 0;
@@ -323,5 +320,9 @@ class Renderer
 	                           const Rect &theClipRect,
 	                           const Color &theColor,
 	                           int theDrawMode) = 0;
+
+
+	static int gTextureCount;
+	static uint64_t gUsedMemoryCount;
 };
 }; // namespace Sexy

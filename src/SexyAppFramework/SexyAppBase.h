@@ -127,11 +127,13 @@ enum
 	DEMO_IDLE = 31
 };
 
-enum
+enum DebugModes
 {
-	FPS_ShowFPS,
-	FPS_ShowCoords,
-	Num_FPS_Types
+	MODE_NONE,
+	MODE_FPS,
+	MODE_MOUSE_COORDS,
+	MODE_GPU,
+	NUM_DEBUG_MODES,
 };
 
 enum
@@ -286,8 +288,7 @@ class SexyAppBase : public ButtonListener, public DialogListener
 	int mFPSDirtyCount;
 	int mFPSTime;
 	int mFPSCount;
-	bool mShowFPS;
-	int mShowFPSMode;
+	int mDebugMode;
 	int mScreenBltTime;
 	bool mAutoStartLoadingThread;
 	bool mLoadingThreadStarted;

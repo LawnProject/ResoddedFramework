@@ -7,6 +7,8 @@
 #include <SexyAppFramework/Graphics.h>
 #include <SexyAppFramework/Renderer.h>
 
+// IMPORTANT TODO: REWRITE THIS AS A GLSL SHADER!!!!
+
 void PoolEffect::PoolEffectInitialize()
 {
 	TodHesitationBracket aHesitation("PoolEffectInitialize");

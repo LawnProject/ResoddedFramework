@@ -99,9 +99,6 @@ class OpenGLRenderer : public Renderer
 	glm::mat4 mProjection;
 	std::unordered_map<GLenum, WrappingSamplers> mSamplers;
 
-	static int gGLTextureCount;
-	static uint64_t gGLUsedMemoryCount;
-
   public:
 	OpenGLRenderer(SexyAppBase *theApp);
 	virtual ~OpenGLRenderer();
@@ -130,8 +127,6 @@ class OpenGLRenderer : public Renderer
 
 	virtual void DeleteTexture(void *theTexture);
 	virtual void *CreateTexture(void *thePixels, int theWidth, int theHeight);
-
-	virtual RenderingInfo GetRenderingInfo();
 
 	virtual void Resize();
 	virtual bool Init();

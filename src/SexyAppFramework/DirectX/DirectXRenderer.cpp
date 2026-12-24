@@ -37,6 +37,8 @@ void DirectXTextureData::ReleaseTextures()
 		{
 			mTexture->Release();
 			mTexture = nullptr;
+			Renderer::gTextureCount--;
+			Renderer::gUsedMemoryCount -= mTexMemSize;
 		}
 		if (mTextureView)
 		{
@@ -54,8 +56,8 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 
 	bool createTexture = false;
 
-	// only recreate the texture if the dimensions or image data have changed
-	if (mWidth != theImage->mWidth || mHeight != theImage->mHeight || mBitsChangedCount != theImage->mBitsChangedCount)
+	// recreate only if the WIDTH and HEIGHT changed!!! We can just update the pixels if it's the same size
+	if (mWidth != theImage->mWidth || mHeight != theImage->mHeight)
 	{
 		ReleaseTextures();
 		createTexture = true;
@@ -94,7 +96,7 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 			printf("[SexyAppFramework] - DirectX CreateTexture2D failed\n");
 			return;
 		}
-		int thePitch = aWidth * 4;
+		int thePitch = aWidth * sizeof(uint32_t);
 		mDeviceContext->UpdateSubresource(mTexture, 0, NULL, theImage->GetBits(), thePitch * sizeof(unsigned char), 0);
 
 		D3D11_SHADER_RESOURCE_VIEW_DESC aShaderResourceDesc = {};
@@ -109,13 +111,16 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 			printf("[SexyAppFramework] - DirectX CreateShaderResourceView failed\n");
 			return;
 		}
+		Renderer::gTextureCount++;
+		mTexMemSize = aWidth * aHeight * sizeof(uint32_t);
+		Renderer::gUsedMemoryCount += mTexMemSize;
 	}
 	else if (mBitsChangedCount != theImage->mBitsChangedCount && !mIsTarget)
 	{
 		void *aBits = theImage->GetBits();
 		if (aBits)
 		{
-			mDeviceContext->UpdateSubresource(mTexture, 0, NULL, aBits, (mWidth * 4) * sizeof(unsigned char), 0);
+			mDeviceContext->UpdateSubresource(mTexture, 0, NULL, aBits, (mWidth * sizeof(uint32_t)) * sizeof(unsigned char), 0);
 		}
 		else
 		{
@@ -126,7 +131,7 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 	mWidth = theImage->mWidth;
 	mHeight = theImage->mHeight;
 	mBitsChangedCount = theImage->mBitsChangedCount;
-	mTexMemSize = mWidth * mHeight * 4; //Using ARGB
+	mTexMemSize = mWidth * mHeight * 4;
 }
 
 void DirectXTextureData::CheckCreateTextures(MemoryImage *theImage)
@@ -658,8 +663,8 @@ bool DirectXRenderer::Init()
 	aBlendStateDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
 	aBlendStateDesc.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
 	aBlendStateDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
-	aBlendStateDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_SRC_ALPHA;
-	aBlendStateDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_DEST_ALPHA;
+	aBlendStateDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+	aBlendStateDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
 	aBlendStateDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
 	aBlendStateDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 	ID3D11BlendState *aBlendState;
@@ -901,7 +906,7 @@ void* DirectXRenderer::CreateTexture(void* thePixels, int theWidth, int theHeigh
 	aTextureDesc.Width = theWidth;
 	aTextureDesc.MipLevels = 1;
 	aTextureDesc.ArraySize = 1;
-	aTextureDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM; //TODO: FORCE THE PIXELS INTO RGBA
+	aTextureDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
 	aTextureDesc.SampleDesc.Count = 1;
 	aTextureDesc.SampleDesc.Quality = 0;
 	aTextureDesc.Usage = D3D11_USAGE_DEFAULT;
@@ -935,11 +940,6 @@ void* DirectXRenderer::CreateTexture(void* thePixels, int theWidth, int theHeigh
 	aResult->mTexture = aTexture;
 	aResult->mTextureView = aTextureView;
 	return aResult;
-}
-
-RenderingInfo DirectXRenderer::GetRenderingInfo()
-{
-	return RenderingInfo();
 }
 
 bool DirectXRenderer::HasFeature(RenderFeature theFeature)

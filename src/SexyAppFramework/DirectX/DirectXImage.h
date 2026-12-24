@@ -45,6 +45,8 @@ class DirectXImage : public GPUImage
 
 	virtual uint32_t *GetBits();
 
+	virtual void Clear();
+
 	virtual void ImplBlt(
 	    Image *theImage, int theX, int theY, const Rect &theSrcRect, const Color &theColor, int theDrawMode);
 	virtual void ImplBltF(Image *theImage,

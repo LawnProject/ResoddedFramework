@@ -34,8 +34,8 @@ MemoryImage::MemoryImage(SexyAppBase *theApp)
 
 MemoryImage::MemoryImage(const MemoryImage &theMemoryImage)
     : Image(theMemoryImage), mApp(theMemoryImage.mApp), mHasAlpha(theMemoryImage.mHasAlpha),
-      mHasTrans(theMemoryImage.mHasTrans), mBitsChanged(theMemoryImage.mBitsChanged),
-      mIsVolatile(theMemoryImage.mIsVolatile), mPurgeBits(theMemoryImage.mPurgeBits), mWantPal(theMemoryImage.mWantPal),
+      mHasTrans(theMemoryImage.mHasTrans), mBitsChanged(theMemoryImage.mBitsChanged), 
+	  mPurgeBits(theMemoryImage.mPurgeBits), mWantPal(theMemoryImage.mWantPal),
       mGPUFlags(theMemoryImage.mGPUFlags), mBitsChangedCount(theMemoryImage.mBitsChangedCount), mGPUData(NULL)
 {
 	bool deleteBits = false;
@@ -141,7 +141,6 @@ void MemoryImage::Init()
 	mHasAlpha = false;
 	mBitsChanged = false;
 	mForcedMode = false;
-	mIsVolatile = false;
 
 	mGPUData = NULL;
 	mGPUFlags = 0;
@@ -848,10 +847,6 @@ void MemoryImage::SetImageMode(bool hasTrans, bool hasAlpha)
 	mHasAlpha = hasAlpha;
 }
 
-void MemoryImage::SetVolatile(bool isVolatile)
-{
-	mIsVolatile = isVolatile;
-}
 
 void *MemoryImage::GetNativeAlphaData(Renderer *theDisplay)
 {

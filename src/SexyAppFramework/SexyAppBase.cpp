@@ -137,7 +137,8 @@ unsigned char gDraggingCursorData[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
-static GPUImage *gFPSImage = NULL;
+
+static GPUImage *gDebugImage = NULL;
 
 static SysFont *gDebugFont = nullptr;
 
@@ -260,8 +261,7 @@ SexyAppBase::SexyAppBase()
 	mFPSFlipCount = 0;
 	mFPSCount = 0;
 	mFPSDirtyCount = 0;
-	mShowFPS = false;
-	mShowFPSMode = FPS_ShowFPS;
+	mDebugMode = DebugModes::MODE_NONE;
 	mDrawTime = 0;
 	mScreenBltTime = 0;
 	mAlphaDisabled = false;
@@ -445,8 +445,8 @@ SexyAppBase::~SexyAppBase()
 
 	delete mWidgetManager;
 	delete mResourceManager;
-	delete gFPSImage;
-	gFPSImage = NULL;
+	delete gDebugImage;
+	gDebugImage = NULL;
 
 	SharedImageMap::iterator aSharedImageItr = mSharedImageMap.begin();
 	while (aSharedImageItr != mSharedImageMap.end())
@@ -1368,8 +1368,6 @@ void SexyAppBase::DumpProgramInfo()
 		            << ((aSurfaceMemory != 0) ? "DDSurface<BR>" + CommaSeperate(aSurfaceMemory) : "&nbsp;")
 		            << "</TD>" << std::endl;
 
-		aDumpStream << "<TD>" << ((aMemoryImage->mIsVolatile) ? "Volatile" : "&nbsp;") << "</TD>"
-		            << std::endl;
 		aDumpStream << "<TD>" << ((aMemoryImage->mForcedMode) ? "Forced" : "&nbsp;") << "</TD>"
 		            << std::endl;
 		aDumpStream << "<TD>" << ((aMemoryImage->mHasAlpha) ? "HasAlpha" : "&nbsp;") << "</TD>"
@@ -2309,26 +2307,37 @@ void SexyAppBase::Redraw()
 	mFPSFlipCount++;
 }
 
-///////////////////////////// FPS Stuff
+///////////////////////////// DEBUG INFORMATION!!!! COOL STUFF
 static PerfTimer gFPSTimer;
 static int gFrameCount;
 static int gFPSDisplay;
 static bool gForceDisplay = false;
-static void CalculateFPS()
+
+static void SetupDebugImage()
+{
+	if (gDebugFont == nullptr)
+		gDebugFont = new SysFont(gSexyAppBase, "Tahoma", 12);
+	if (gDebugImage == NULL)
+	{
+		gDebugImage = gSexyAppBase->mRenderer->NewGPUImage();
+		gDebugImage->Create(gSexyAppBase->mRenderer->mWidth, gSexyAppBase->mRenderer->mHeight);
+		gDebugImage->SetImageMode(true, true);
+		gDebugImage->mPurgeBits = false;
+		gDebugImage->mWantSurface = true;
+		gDebugImage->PurgeBits();
+	}
+}
+
+#define DRAW_OUTLINE_DEBUG_TEXT                               \
+	aDrawG.DrawString(aText, 1, gDebugFont->GetAscent() - 1); \
+	aDrawG.DrawString(aText, 1, gDebugFont->GetAscent() + 1); \
+	aDrawG.DrawString(aText, 3, gDebugFont->GetAscent() - 1); \
+	aDrawG.DrawString(aText, 3, gDebugFont->GetAscent() + 1);
+
+static void DebugDrawFPS()
 {
 	gFrameCount++;
-	if (gDebugFont == nullptr)
-		gDebugFont = new SysFont(gSexyAppBase, "Tahoma", 10);
-	if (gFPSImage == NULL)
-	{
-		gFPSImage = gSexyAppBase->mRenderer->NewGPUImage();
-		gFPSImage->Create(50, gDebugFont->GetHeight() + 4);
-		gFPSImage->SetImageMode(false, false);
-		gFPSImage->SetVolatile(true);
-		gFPSImage->mPurgeBits = false;
-		gFPSImage->mWantSurface = true;
-		gFPSImage->PurgeBits();
-	}
+	SetupDebugImage();
 
 	if (gFPSTimer.GetDuration() >= 1000 || gForceDisplay)
 	{
@@ -2345,45 +2354,83 @@ static void CalculateFPS()
 		gFPSTimer.Start();
 		gFrameCount = 0;
 
-		Graphics aDrawG(gFPSImage);
+		gDebugImage->Clear();
+		Graphics aDrawG(gDebugImage);
 		aDrawG.SetFont(gDebugFont);
-		SexyString aFPS = StrFormat("FPS: %d", gFPSDisplay);
-		aDrawG.SetColor(0x000000);
-		aDrawG.FillRect(0, 0, gFPSImage->GetWidth(), gFPSImage->GetHeight());
-		aDrawG.SetColor(0xFFFFFF);
-		aDrawG.SetColor(aPrevFPS <= gFPSDisplay ? Color(0, 255, 0) : Color(255, 0, 0));
-		aDrawG.FillRect(gFPSImage->GetWidth() - 2, 0, 2, gFPSImage->GetHeight());
-		aDrawG.SetColor(0xFFFFFF);
-		aDrawG.DrawString(aFPS, 2, gDebugFont->GetAscent());
-		gFPSImage->mBitsChangedCount++;
+		aDrawG.Translate(10, 10);
+		SexyString aText = StrFormat("fps: %d", gFPSDisplay);
+		aDrawG.SetColor(Color::Black);
+		DRAW_OUTLINE_DEBUG_TEXT
+		aDrawG.SetColor(Color::White);
+		aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
 	}
 }
 
-///////////////////////////// FPS Stuff to draw mouse coords
-static void FPSDrawCoords(int theX, int theY)
+static void DebugDrawGPU()
 {
-	if (gDebugFont == nullptr)
-		gDebugFont = new SysFont(gSexyAppBase, "Tahoma", 8);
-	if (gFPSImage == NULL)
-	{
-		gFPSImage = gSexyAppBase->mRenderer->NewGPUImage();
-		gFPSImage->Create(50, gDebugFont->GetHeight() + 4);
-		gFPSImage->SetImageMode(false, false);
-		gFPSImage->SetVolatile(true);
-		gFPSImage->mPurgeBits = false;
-		gFPSImage->mWantSurface = true;
-		gFPSImage->PurgeBits();
-	}
+	SetupDebugImage();
 
-	Graphics aDrawG(gFPSImage);
+	RenderingInfo anInfo = gSexyAppBase->mRenderer->GetRenderingInfo();
+
+	gDebugImage->Clear();
+	Graphics aDrawG(gDebugImage);
 	aDrawG.SetFont(gDebugFont);
-	SexyString aFPS = StrFormat("%d,%d", theX, theY);
-	aDrawG.SetColor(0x000000);
-	aDrawG.FillRect(0, 0, gFPSImage->GetWidth(), gFPSImage->GetHeight());
-	aDrawG.SetColor(0xFFFFFF);
-	aDrawG.DrawString(aFPS, 2, gDebugFont->GetAscent());
-	gFPSImage->mBitsChangedCount++;
+
+	aDrawG.Translate(10, 10);
+	SexyString aText = "render info";
+	aDrawG.SetColor(Color::Black);
+	DRAW_OUTLINE_DEBUG_TEXT
+	aDrawG.SetColor(Color::White);
+	aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
+
+	aDrawG.Translate(0, gDebugFont->GetHeight() + 2);
+	aText = StrFormat("backend: %s", gSexyAppBase->mRenderer->getBackendType().c_str());
+	aDrawG.SetColor(Color::Black);
+	DRAW_OUTLINE_DEBUG_TEXT
+	aDrawG.SetColor(Color::White);
+	aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
+
+	aDrawG.Translate(0, gDebugFont->GetHeight() + 2);
+	aText = StrFormat("loaded textures: %d", anInfo.mNumTextures);
+	aDrawG.SetColor(Color::Black);
+	DRAW_OUTLINE_DEBUG_TEXT
+	aDrawG.SetColor(Color::White);
+	aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
+
+	aDrawG.Translate(0, gDebugFont->GetHeight() + 2);
+	aText = StrFormat("video memory: %s KB", CommaSeperate(anInfo.mUsedVideoMemory / 1024).c_str());
+	aDrawG.SetColor(Color::Black);
+	DRAW_OUTLINE_DEBUG_TEXT
+	aDrawG.SetColor(Color::White);
+	aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
 }
+
+static void DebugDrawCoords(int theX, int theY)
+{
+	SetupDebugImage();
+	gDebugImage->Clear();
+	Graphics aDrawG(gDebugImage);
+	aDrawG.SetFont(gDebugFont);
+
+	aDrawG.Translate(10, 10);
+	SexyString aText = "mouse coordinates";
+	aDrawG.SetColor(Color::Black);
+	DRAW_OUTLINE_DEBUG_TEXT
+	aDrawG.SetColor(Color::White);
+	aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
+	aDrawG.Translate(-10, -10);
+
+	aDrawG.Translate(theX + 7, theY);
+	aText = StrFormat("%d,%d", theX, theY);
+	if (gDebugFont->StringWidth(aText) + theX > gSexyAppBase->mRenderer->mWidth)
+		aDrawG.Translate(-gDebugFont->StringWidth(aText) - 10, 0);
+	aDrawG.SetColor(Color::Black);
+	DRAW_OUTLINE_DEBUG_TEXT
+	aDrawG.SetColor(Color::White);
+	aDrawG.DrawString(aText, 2, gDebugFont->GetAscent());
+}
+
+#undef DRAW_OUTLINE_DEBUG_TEXT
 
 ///////////////////////////// Demo TimeLeft Stuff
 static GPUImage *gDemoTimeLeftImage = NULL;
@@ -2398,7 +2445,6 @@ static void CalculateDemoTimeLeft()
 		gDemoTimeLeftImage = gSexyAppBase->mRenderer->NewGPUImage();
 		gDemoTimeLeftImage->Create(50, gDebugFont->GetHeight() + 4);
 		gDemoTimeLeftImage->SetImageMode(false, false);
-		gDemoTimeLeftImage->SetVolatile(true);
 		gDemoTimeLeftImage->mPurgeBits = false;
 		gDemoTimeLeftImage->mWantSurface = true;
 		gDemoTimeLeftImage->PurgeBits();
@@ -2506,22 +2552,22 @@ bool SexyAppBase::DrawDirtyStuff()
 		return false;
 	}
 
-	if (mShowFPS)
+	switch (mDebugMode)
 	{
-		switch (mShowFPSMode)
-		{
-		case FPS_ShowFPS:
-			CalculateFPS();
-			break;
-		case FPS_ShowCoords:
-			if (mWidgetManager != NULL)
-				FPSDrawCoords(mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY);
-			break;
-		}
-
-		if (mPlayingDemoBuffer)
-			CalculateDemoTimeLeft();
+	case DebugModes::MODE_FPS:
+		DebugDrawFPS();
+		break;
+	case DebugModes::MODE_MOUSE_COORDS:
+		if (mWidgetManager != NULL)
+			DebugDrawCoords(mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY);
+		break;
+	case DebugModes::MODE_GPU:
+		DebugDrawGPU();
+		break;
 	}
+
+	if (mPlayingDemoBuffer)
+		CalculateDemoTimeLeft();
 
 	uint32_t aStartTime = timeGetTime();
 
@@ -2564,14 +2610,13 @@ bool SexyAppBase::DrawDirtyStuff()
 
 		mDrawTime += aMidTime - aStartTime;
 
-		if (mShowFPS)
+		if (mDebugMode != DebugModes::MODE_NONE)
 		{
 			Graphics g(mRenderer->GetScreenImage());
-			g.DrawImage(gFPSImage, mWidth - gFPSImage->GetWidth() - 10, mHeight - gFPSImage->GetHeight() - 10);
+			g.DrawImage(gDebugImage, 0, 0);
 
 			if (mPlayingDemoBuffer)
-				g.DrawImage(gDemoTimeLeftImage, mWidth - gDemoTimeLeftImage->GetWidth() - 10,
-				            mHeight - gFPSImage->GetHeight() - gDemoTimeLeftImage->GetHeight() - 15);
+				g.DrawImage(gDemoTimeLeftImage, mWidth - gDemoTimeLeftImage->GetWidth() - 10, mHeight - gDemoTimeLeftImage->GetHeight() - 15);
 		}
 
 		uint32_t aPreScreenBltTime = timeGetTime();
@@ -3324,16 +3369,12 @@ void SexyAppBase::ProcessDemo()
 void SexyAppBase::ShowMemoryUsage()
 {
 	uint32_t aNumTextures = 0;
-	uint32_t aTotal = 0;
-	uint32_t aFree = 0;
 	uint32_t aUsed = 0;
 
 	if (mRenderer != nullptr)
 	{
 		RenderingInfo anInfo = mRenderer->GetRenderingInfo();
 		aNumTextures = anInfo.mNumTextures;
-		aFree = anInfo.mFreeVideoMem;
-		aTotal = anInfo.mTotalVideoMem;
 		aUsed = anInfo.mUsedVideoMemory;
 	}
 
@@ -3368,11 +3409,8 @@ void SexyAppBase::ShowMemoryUsage()
 
 	aStr += StrFormat("Num Images: %d\n", (int)mMemoryImageSet.size());
 	aStr += StrFormat("Num Sounds: %d\n", mSoundManager->GetNumSounds());
-	aStr += "Video Memory:\n";
 
-	aStr += StrFormat("Used: %s KB\n", aUsed != -1 ? CommaSeperate(aUsed / 1024).c_str() : "N/A");
-	aStr += StrFormat("Free: %s KB\n", aFree != -1 ? CommaSeperate(aFree / 1024).c_str() : "N/A");
-	aStr += StrFormat("Total: %s KB\n", aTotal != -1 ? CommaSeperate(aTotal / 1024).c_str() : "N/A");
+	aStr += StrFormat("Video Memory Used: %s KB\n", aUsed != -1 ? CommaSeperate(aUsed / 1024).c_str() : "N/A");
 
 	aStr += StrFormat("Texture Memory: %s KB\n", CommaSeperate(aTextureMemory / 1024).c_str());
 	aStr += StrFormat("Num Textures: %d \n\n", aNumTextures);
@@ -3391,18 +3429,10 @@ bool SexyAppBase::DebugKeyDown(int theKey)
 {
 	if (theKey == KEYCODE_F3)
 	{
-		if (mWidgetManager->mKeyDown[KEYCODE_SHIFT])
-		{
-			mShowFPS = true;
-			if (++mShowFPSMode >= Num_FPS_Types)
-				mShowFPSMode = 0;
-		}
-		else
-			mShowFPS = !mShowFPS;
+		if (++mDebugMode >= DebugModes::NUM_DEBUG_MODES)
+			mDebugMode = DebugModes::MODE_NONE;
 
-		mWidgetManager->MarkAllDirty();
-
-		if (mShowFPS)
+		if (mDebugMode != DebugModes::MODE_NONE)
 		{
 			gFPSTimer.Start();
 			gFrameCount = 0;

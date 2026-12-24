@@ -26,9 +26,6 @@ static const int gGLVersions[][2] = {
 	{ 3, 3 }
 };
 
-int OpenGLRenderer::gGLTextureCount = 0;
-uint64_t OpenGLRenderer::gGLUsedMemoryCount = 0;
-
 OpenGLRenderer::OpenGLRenderer(SexyAppBase *theApp) : Renderer(theApp)
 {
 	mBackend = RenderingBackend::BACKEND_OPENGL;
@@ -164,9 +161,6 @@ void OpenGLRenderer::Cleanup()
 	SDL_GL_DestroyContext(mContext);
 	OpenGLImage::gOpenGLImageVBO = 0;
 	OpenGLImage::gOpenGLImageVAO = 0;
-
-	gGLTextureCount = 0;
-	gGLTextureCount = 0;
 }
 
 void OpenGLRenderer::SetVideoOnlyDraw(bool videoOnly)
@@ -310,8 +304,6 @@ bool OpenGLRenderer::InitBuffers()
 		printf("[SexyAppFramework] - OpenGL Framebuffer creation failed: %d\n", glCheckFramebufferStatus(GL_FRAMEBUFFER));
 	}
 
-	gGLTextureCount++;
-
 	GLenum possiblefilters[2] = { GL_NEAREST, GL_LINEAR };
 	for (int i = 0; i < 2; i++)
 	{
@@ -420,18 +412,6 @@ void OpenGLRenderer::ApplyBlendMode(BlendMode mode)
 	glBlendFuncSeparate(blend.mSrcRGB, blend.mDstRGB, blend.mSrcAlpha, blend.mDstAlpha);
 
 	glBlendEquationSeparate(blend.mEquationRGB, blend.mEquationAlpha);
-}
-
-//yeaaa so you can't really get em. -Electr0Gunner
-
-RenderingInfo OpenGLRenderer::GetRenderingInfo()
-{
-	RenderingInfo anInfo;
-	anInfo.mFreeVideoMem = -1;
-	anInfo.mTotalVideoMem = -1;
-	anInfo.mUsedVideoMemory = gGLUsedMemoryCount;
-	anInfo.mNumTextures = gGLTextureCount;
-	return anInfo;
 }
 
 void OpenGLRenderer::Resize()
@@ -543,7 +523,7 @@ void OpenGLRenderer::DeleteTexture(void *theTexture)
 {
 	glDeleteTextures(1, (GLuint *)theTexture);
 	delete (GLuint *)theTexture;
-	gGLTextureCount--;
+	gTextureCount--;
 }
 
 void *OpenGLRenderer::CreateTexture(void *thePixels, int theWidth, int theHeight)
@@ -559,7 +539,7 @@ void *OpenGLRenderer::CreateTexture(void *thePixels, int theWidth, int theHeight
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-	gGLTextureCount++;
+	gTextureCount++;
 	GLuint *aTexPtr = new GLuint(aTexID);
 	return aTexPtr;
 }
@@ -592,7 +572,6 @@ OpenGLTextureData::OpenGLTextureData()
 
 void OpenGLTextureData::ReleaseTextures()
 {
-	OpenGLRenderer::gGLUsedMemoryCount -= mTexMemSize;
 	mTexMemSize = 0;
 	mWidth = 0;
 	mHeight = 0;
@@ -602,6 +581,8 @@ void OpenGLTextureData::ReleaseTextures()
 	{
 		glDeleteTextures(1, &mTexID);
 		mTexID = 0;
+		Renderer::gTextureCount--;
+		Renderer::gUsedMemoryCount -= mTexMemSize;
 	}
 }
 
@@ -621,8 +602,8 @@ void OpenGLTextureData::CreateTextures(MemoryImage *theImage)
 	bool createTexture = false;
 	mSourceIsFBO = false;
 
-	// only recreate the texture if the dimensions or image data have changed
-	if (mWidth != theImage->mWidth || mHeight != theImage->mHeight || mBitsChangedCount != theImage->mBitsChangedCount)
+	// recreate only if the WIDTH and HEIGHT changed!!! We can just update the pixels if it's the same size
+	if (mWidth != theImage->mWidth || mHeight != theImage->mHeight)
 	{
 		ReleaseTextures();
 		createTexture = true;
@@ -649,7 +630,9 @@ void OpenGLTextureData::CreateTextures(MemoryImage *theImage)
 
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, aWidth, aHeight, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, theImage->GetBits());
 
-		OpenGLRenderer::gGLTextureCount++;
+		Renderer::gTextureCount++;
+		mTexMemSize = aWidth * aHeight * sizeof(uint32_t);
+		Renderer::gUsedMemoryCount += mTexMemSize;
 	}
 	else if (mBitsChangedCount != theImage->mBitsChangedCount && !mSourceIsFBO)
 	{
@@ -669,8 +652,6 @@ void OpenGLTextureData::CreateTextures(MemoryImage *theImage)
 	mWidth = theImage->mWidth;
 	mHeight = theImage->mHeight;
 	mBitsChangedCount = theImage->mBitsChangedCount;
-	mTexMemSize = mWidth * mHeight * 4; //Using ARGB
-	OpenGLRenderer::gGLUsedMemoryCount += mTexMemSize;
 }
 
 void OpenGLTextureData::CheckCreateTextures(MemoryImage *theImage)

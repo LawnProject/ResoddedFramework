@@ -58,6 +58,8 @@ class GPUImage : public MemoryImage
 	virtual bool UnlockSurface();
 	virtual void PreTextureDraw();
 
+	virtual void Clear();
+
 	virtual void Create(int theWidth, int theHeight);
 
 	virtual bool PolyFill3D(const Point theVertices[],

@@ -25,6 +25,8 @@ DirectXImage::~DirectXImage()
 	{
 		mRenderTexture->Release();
 		mRenderTexture = nullptr;
+		Renderer::gTextureCount--;
+		Renderer::gUsedMemoryCount -= mWidth * mHeight * sizeof(uint32_t);
 	}
 	if (mRenderTargetView)
 	{
@@ -112,6 +114,7 @@ bool DirectXImage::GenerateSurface()
 
 	mDXRenderer->mDeviceContext->ClearRenderTargetView(mRenderTargetView, aClearColor);
 	mSurface = mRenderTextureShaderView;
+	Renderer::gTextureCount++;
 
 	return true;
 }
@@ -139,6 +142,7 @@ void DirectXImage::DeleteSurface()
 			mRenderTextureShaderView = nullptr;
 		}
 		mSurface = nullptr;
+		Renderer::gTextureCount--;
 	}
 }
 
@@ -292,6 +296,14 @@ void DirectXImage::RenderToDXTarget(const DXDrawCommand &command)
 	mDXRenderer->mDeviceContext->IASetIndexBuffer(mDXRenderer->mIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
 	mDXRenderer->mDeviceContext->IASetPrimitiveTopology(command.mPrimitiveType);
 	mDXRenderer->mDeviceContext->DrawIndexed((UINT)command.mIndices.size(), 0, 0);
+}
+
+void DirectXImage::Clear()
+{
+	if (!mRenderTargetView)
+		return;
+	FLOAT aClearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	mDXRenderer->mDeviceContext->ClearRenderTargetView(mRenderTargetView, aClearColor);
 }
 
 void DirectXImage::PreTextureDraw()

@@ -30,7 +30,6 @@ class MemoryImage : public Image
 	bool mForcedMode;
 	bool mHasTrans;
 	bool mHasAlpha;
-	bool mIsVolatile;
 	bool mPurgeBits;
 	bool mWantPal;
 
@@ -196,7 +195,6 @@ class MemoryImage : public Image
 	                           const Color &theColor,
 	                           int theDrawMode);
 	virtual void SetImageMode(bool hasTrans, bool hasAlpha);
-	virtual void SetVolatile(bool isVolatile);
 
 	virtual bool Palletize();
 };

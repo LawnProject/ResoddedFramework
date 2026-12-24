@@ -5,7 +5,8 @@
 
 using namespace Sexy;
 
-std::string Renderer::mErrorString;
+int Renderer::gTextureCount = 0;
+uint64_t Renderer::gUsedMemoryCount = 0;
 
 const char *Renderer::gDefaultVertexShader = R"glsl(
 #version 330 core
@@ -115,6 +116,14 @@ void Renderer::DeleteShader(Shader *theShader)
 Shader *Renderer::GetCurrentShader()
 {
 	return mCurrentShader ? mCurrentShader : mDefaultShader;
+}
+
+RenderingInfo Renderer::GetRenderingInfo()
+{
+	RenderingInfo anInfo;
+	anInfo.mUsedVideoMemory = gUsedMemoryCount;
+	anInfo.mNumTextures = gTextureCount;
+	return anInfo;
 }
 
 void Renderer::PushTransform(const SexyMatrix3 &theTransform, bool concatenate)
