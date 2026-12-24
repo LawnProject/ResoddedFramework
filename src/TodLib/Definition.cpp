@@ -1172,15 +1172,6 @@ bool DefinitionLoadMap(XMLParser *theXmlParser, DefMap *theDefMap, void *theDefi
 	return true;
 }
 
-void DefWriteToCacheFlag(DefinitionCompiler *theWritePtr, uint32_t *theValue)
-{
-	if (theValue == nullptr)
-	{
-		theWritePtr->Write(0);
-		return;
-	}
-}
-
 void DefWriteToCacheString(DefinitionCompiler *theWritePtr, const char *theValue)
 {
 	if (theValue == nullptr)

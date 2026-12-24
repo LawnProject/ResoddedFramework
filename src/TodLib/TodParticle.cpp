@@ -170,8 +170,6 @@ bool TodParticleLoadADef(TodParticleDefinition *theParticleDef, const char *theP
 		FloatTrackSetDefault(aDef.mClipLeft, 0.0f);
 		FloatTrackSetDefault(aDef.mClipRight, 0.0f);
 		FloatTrackSetDefault(aDef.mAnimationRate, 0.0f);
-		if (aDef.mImage)
-			((MemoryImage *)aDef.mImage)->mGPUFlags |= ImageFlags::ImageFlag_MinimizeNumSubdivisions;
 	}
 	return true;
 }

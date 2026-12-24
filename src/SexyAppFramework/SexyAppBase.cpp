@@ -1343,22 +1343,6 @@ void SexyAppBase::DumpProgramInfo()
 		if (aMemoryImage->mGPUData != NULL)
 		{
 			aTextureMemory += ((TextureData *)aMemoryImage->mGPUData)->mTexMemSize;
-
-			switch (((TextureData *)aMemoryImage->mGPUData)->mPixelFormat)
-			{
-			case PixelFormat_A8R8G8B8:
-				aTextureFormatName = "A8R8G8B8";
-				break;
-			case PixelFormat_A4R4G4B4:
-				aTextureFormatName = "A4R4G4B4";
-				break;
-			case PixelFormat_R5G6B5:
-				aTextureFormatName = "R5G6B5";
-				break;
-			case PixelFormat_Palette8:
-				aTextureFormatName = "Palette8";
-				break;
-			}
 		}
 
 		aTotalMemorySize += aMemorySize;
@@ -1382,9 +1366,6 @@ void SexyAppBase::DumpProgramInfo()
 		            << "</TD>" << std::endl;
 		aDumpStream << "<TD>"
 		            << ((aSurfaceMemory != 0) ? "DDSurface<BR>" + CommaSeperate(aSurfaceMemory) : "&nbsp;")
-		            << "</TD>" << std::endl;
-		aDumpStream << "<TD>"
-		            << ((aMemoryImage->mGPUData != NULL) ? "Texture<BR>" + aTextureFormatName + "<BR>" + CommaSeperate(aTextureMemory) : "&nbsp;")
 		            << "</TD>" << std::endl;
 
 		aDumpStream << "<TD>" << ((aMemoryImage->mIsVolatile) ? "Volatile" : "&nbsp;") << "</TD>"
@@ -3358,8 +3339,6 @@ void SexyAppBase::ShowMemoryUsage()
 
 	MemoryImageSet::iterator anItr = mMemoryImageSet.begin();
 	typedef std::pair<int, int> FormatUsage;
-	typedef std::map<PixelFormat, FormatUsage> FormatMap;
-	FormatMap aFormatMap;
 	int aTextureMemory = 0;
 	while (anItr != mMemoryImageSet.end())
 	{
@@ -3368,10 +3347,6 @@ void SexyAppBase::ShowMemoryUsage()
 		{
 			TextureData *aData = (TextureData *)aMemoryImage->mGPUData;
 			aTextureMemory += aData->mTexMemSize;
-
-			FormatUsage &aUsage = aFormatMap[aData->mPixelFormat];
-			aUsage.first++;
-			aUsage.second += aData->mTexMemSize;
 		}
 
 		++anItr;
@@ -3401,15 +3376,6 @@ void SexyAppBase::ShowMemoryUsage()
 
 	aStr += StrFormat("Texture Memory: %s KB\n", CommaSeperate(aTextureMemory / 1024).c_str());
 	aStr += StrFormat("Num Textures: %d \n\n", aNumTextures);
-
-	FormatUsage aUsage = aFormatMap[PixelFormat_A8R8G8B8];
-	aStr += StrFormat("A8R8G8B8: %d - %s KB\n", aUsage.first, CommaSeperate(aUsage.second / 1024)).c_str();
-	aUsage = aFormatMap[PixelFormat_A4R4G4B4];
-	aStr += StrFormat("A4R4G4B4: %d - %s KB\n", aUsage.first, CommaSeperate(aUsage.second / 1024)).c_str();
-	aUsage = aFormatMap[PixelFormat_R5G6B5];
-	aStr += StrFormat("R5G6B5: %d - %s KB\n", aUsage.first, CommaSeperate(aUsage.second / 1024)).c_str();
-	aUsage = aFormatMap[PixelFormat_Palette8];
-	aStr += StrFormat("Palette8: %d - %s KB\n", aUsage.first, CommaSeperate(aUsage.second / 1024)).c_str();
 
 	MsgBox(aStr, "Video Stats", MESSAGEBOX_BTN_OK);
 	mLastTime = timeGetTime();

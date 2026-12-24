@@ -69,7 +69,7 @@ bool DirectXImage::GenerateSurface()
 	aTextureDesc.Width = mWidth;
 	aTextureDesc.MipLevels = 1;
 	aTextureDesc.ArraySize = 1;
-	aTextureDesc.Format = mGPUFlags & ImageFlag_UseA4R4G4B4 ? DXGI_FORMAT_B4G4R4A4_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+	aTextureDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
 	aTextureDesc.SampleDesc.Count = 1;
 	aTextureDesc.SampleDesc.Quality = 0;
 	aTextureDesc.Usage = D3D11_USAGE_DEFAULT;
@@ -83,7 +83,7 @@ bool DirectXImage::GenerateSurface()
 		printf("[SexyAppFramework] - Failed to create the DirectX render texture\n");
 		return false;
 	}
-	int thePitch = mGPUFlags & ImageFlag_UseA4R4G4B4 ? mWidth * 2 : mWidth * 4;
+	int thePitch = mWidth * sizeof(uint32_t);
 	mDXRenderer->mDeviceContext->UpdateSubresource(mRenderTexture, 0, NULL, GetBits(), thePitch * sizeof(unsigned char), 0);
 
 	hr = mDXRenderer->mDevice->CreateShaderResourceView(mRenderTexture, nullptr, &mRenderTextureShaderView);
@@ -193,9 +193,6 @@ uint32_t *DirectXImage::GetBits()
 		if (!LockSurface())
 			return nullptr;
 
-		mBits = new uint32_t[mWidth * mHeight + 1];
-		mBits[mWidth * mHeight] = MEMORYCHECK_ID;
-
 		D3D11_TEXTURE2D_DESC aDesc{};
 		mRenderTexture->GetDesc(&aDesc);
 		D3D11_TEXTURE2D_DESC aStageDesc = aDesc;
@@ -221,7 +218,18 @@ uint32_t *DirectXImage::GetBits()
 			aStageTex->Release();
 			return nullptr;
 		}
-		memcpy(mBits, aMap.pData, mWidth * mHeight * sizeof(uint32_t));
+
+		mBits = new uint32_t[mWidth * mHeight + 1];
+		mBits[mWidth * mHeight] = MEMORYCHECK_ID;
+
+		size_t aRowBytes = mWidth * sizeof(uint32_t);
+		uint8_t *aSrc = static_cast<uint8_t *>(aMap.pData);
+		uint8_t *aDest = reinterpret_cast<uint8_t *>(mBits);
+
+		for (int y = 0; y < mHeight; ++y)
+		{
+			memcpy(aDest + y * aRowBytes, aSrc + y * aMap.RowPitch, aRowBytes);
+		}
 
 		mDXRenderer->mDeviceContext->Unmap(aStageTex, 0);
 		aStageTex->Release();

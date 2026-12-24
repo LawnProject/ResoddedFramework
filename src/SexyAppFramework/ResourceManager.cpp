@@ -290,14 +290,11 @@ bool ResourceManager::ParseImageResource(XMLElement &theElement)
 	}
 
 	aRes->mPalletize = theElement.mAttributes.find("nopal") == theElement.mAttributes.end();
-	aRes->mA4R4G4B4 = theElement.mAttributes.find("a4r4g4b4") != theElement.mAttributes.end();
 	aRes->mDDSurface = theElement.mAttributes.find("ddsurface") != theElement.mAttributes.end();
 	aRes->mPurgeBits =
 	    (theElement.mAttributes.find("nobits") != theElement.mAttributes.end()) ||
 	    ((mApp->Is3DAccelerated()) && (theElement.mAttributes.find("nobits3d") != theElement.mAttributes.end())) ||
 	    ((!mApp->Is3DAccelerated()) && (theElement.mAttributes.find("nobits2d") != theElement.mAttributes.end()));
-	aRes->mA8R8G8B8 = theElement.mAttributes.find("a8r8g8b8") != theElement.mAttributes.end();
-	aRes->mMinimizeSubdivisions = theElement.mAttributes.find("minsubdivide") != theElement.mAttributes.end();
 	aRes->mAutoFindAlpha = theElement.mAttributes.find("noalpha") == theElement.mAttributes.end();
 
 	XMLParamMap::iterator anItr;
@@ -779,15 +776,6 @@ bool ResourceManager::DoLoadImage(ImageRes *theRes)
 			aGPUImage->mWantPal = true;
 		SEXY_PERF_END("ResourceManager:Palletize");
 	}
-
-	if (theRes->mA4R4G4B4)
-		aGPUImage->mGPUFlags |= ImageFlag_UseA4R4G4B4;
-
-	if (theRes->mA8R8G8B8)
-		aGPUImage->mGPUFlags |= ImageFlag_UseA8R8G8B8;
-
-	if (theRes->mMinimizeSubdivisions)
-		aGPUImage->mGPUFlags |= ImageFlag_MinimizeNumSubdivisions;
 
 	if (theRes->mAnimInfo.mAnimType != AnimType_None)
 		aGPUImage->mAnimInfo = new AnimInfo(theRes->mAnimInfo);

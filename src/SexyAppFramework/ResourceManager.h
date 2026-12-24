@@ -62,11 +62,8 @@ class ResourceManager
 		std::string mVariant;
 		bool mAutoFindAlpha;
 		bool mPalletize;
-		bool mA4R4G4B4;
-		bool mA8R8G8B8;
 		bool mDDSurface;
 		bool mPurgeBits;
-		bool mMinimizeSubdivisions;
 		int mRows;
 		int mCols;
 		uint32_t mAlphaColor;

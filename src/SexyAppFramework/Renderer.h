@@ -26,34 +26,9 @@ enum TextureUVWrapMode
 	UV_CLAMP,
 };
 
-//TODO: remove the useless ones, add new ones, reimplement useful ones
-
 enum ImageFlags
 {
-	// subdivide image into fewest possible textures (may use more memory)
-	ImageFlag_MinimizeNumSubdivisions = 0x0001,
-	// good to use with image strips so the entire texture isn't pulled in when drawing just a piece
-	ImageFlag_Use64By64Subdivisions = 0x0002,
-	// images with not too many color gradients work well in this format
-	ImageFlag_UseA4R4G4B4 = 0x0004,
-	// non-alpha images will be stored as R5G6B5 by default so use this option if you want a 32-bit non-alpha image
-	ImageFlag_UseA8R8G8B8 = 0x0008
-};
 
-enum PixelFormat
-{
-	PixelFormat_Unknown = 0x0000,
-	PixelFormat_A8R8G8B8 = 0x0001,
-	PixelFormat_A4R4G4B4 = 0x0002,
-	PixelFormat_R5G6B5 = 0x0004,
-	PixelFormat_Palette8 = 0x0008
-};
-
-enum RawPixelFormat
-{
-	RAW_FORMAT_RGBA,
-	RAW_FORMAT_RGB,
-	RAW_FORMAT_R,
 };
 
 enum RendererError
@@ -112,7 +87,6 @@ class TextureData
 	int mWidth, mHeight;
 	int mBitsChangedCount;
 	int mTexMemSize;
-	PixelFormat mPixelFormat;
 	uint32_t mImageFlags;
 
 	TextureData();
@@ -238,7 +212,7 @@ class Renderer
 	virtual uint32_t *GetBitsFromTexture(void *theTexture, int theWidth, int theHeight) = 0;
 
 	virtual void DeleteTexture(void *theTexture) = 0;
-	virtual void *CreateTexture(void *thePixels, int theWidth, int theHeight, RawPixelFormat thePixelFormat, int theAlignment = 4) = 0;
+	virtual void *CreateTexture(void *thePixels, int theWidth, int theHeight) = 0;
 
 	// Get a blend mode based on a provided draw mode from Graphics
 	virtual BlendMode ChooseBlendMode(int theDrawMode);

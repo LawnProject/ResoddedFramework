@@ -128,7 +128,7 @@ class DirectXRenderer : public Renderer
 	virtual bool HasFeature(RenderFeature theFeature);
 
 	virtual void DeleteTexture(void *theTexture);
-	virtual void *CreateTexture(void *thePixels, int theWidth, int theHeight, RawPixelFormat thePixelFormat, int theAlignment = 4);
+	virtual void *CreateTexture(void *thePixels, int theWidth, int theHeight);
 
 	virtual RenderingInfo GetRenderingInfo();
 

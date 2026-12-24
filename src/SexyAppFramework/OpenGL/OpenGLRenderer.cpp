@@ -546,13 +546,13 @@ void OpenGLRenderer::DeleteTexture(void *theTexture)
 	gGLTextureCount--;
 }
 
-void *OpenGLRenderer::CreateTexture(void *thePixels, int theWidth, int theHeight, RawPixelFormat thePixelFormat, int theAlignment)
+void *OpenGLRenderer::CreateTexture(void *thePixels, int theWidth, int theHeight)
 {
 	GLuint aTexID;
 	glGenTextures(1, &aTexID);
 	glBindTexture(GL_TEXTURE_2D, aTexID);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, theAlignment);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, theWidth, theHeight, 0, thePixelFormat == RAW_FORMAT_R ? GL_RED : GL_BGRA, GL_UNSIGNED_BYTE, thePixels);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, theWidth, theHeight, 0, GL_BGRA, GL_UNSIGNED_BYTE, thePixels);
 
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -647,11 +647,7 @@ void OpenGLTextureData::CreateTextures(MemoryImage *theImage)
 
 		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-		if (theImage->mGPUFlags & ImageFlag_UseA4R4G4B4)
-			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA4, aWidth, aHeight, 0, GL_BGRA, GL_UNSIGNED_SHORT_4_4_4_4_REV, theImage->GetBits());
-		else
-			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, aWidth, aHeight, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, theImage->GetBits());
-		mPixelFormat = theImage->mGPUFlags & ImageFlag_UseA4R4G4B4 ? PixelFormat_A4R4G4B4 : PixelFormat_A8R8G8B8;
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, aWidth, aHeight, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, theImage->GetBits());
 
 		OpenGLRenderer::gGLTextureCount++;
 	}

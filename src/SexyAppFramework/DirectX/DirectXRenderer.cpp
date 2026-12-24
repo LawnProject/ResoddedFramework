@@ -80,7 +80,7 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 		aTextureDesc.Width = aWidth;
 		aTextureDesc.MipLevels = 1;
 		aTextureDesc.ArraySize = 1;
-		aTextureDesc.Format = theImage->mGPUFlags & ImageFlag_UseA4R4G4B4 ? DXGI_FORMAT_B4G4R4A4_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+		aTextureDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
 		aTextureDesc.SampleDesc.Count = 1;
 		aTextureDesc.SampleDesc.Quality = 0;
 		aTextureDesc.Usage = D3D11_USAGE_DEFAULT;
@@ -94,7 +94,7 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 			printf("[SexyAppFramework] - DirectX CreateTexture2D failed\n");
 			return;
 		}
-		int thePitch = theImage->mGPUFlags & ImageFlag_UseA4R4G4B4 ? aWidth * 2 : aWidth * 4;
+		int thePitch = aWidth * 4;
 		mDeviceContext->UpdateSubresource(mTexture, 0, NULL, theImage->GetBits(), thePitch * sizeof(unsigned char), 0);
 
 		D3D11_SHADER_RESOURCE_VIEW_DESC aShaderResourceDesc = {};
@@ -109,8 +109,6 @@ void DirectXTextureData::CreateTextures(MemoryImage *theImage)
 			printf("[SexyAppFramework] - DirectX CreateShaderResourceView failed\n");
 			return;
 		}
-
-		mPixelFormat = theImage->mGPUFlags & ImageFlag_UseA4R4G4B4 ? PixelFormat_A4R4G4B4 : PixelFormat_A8R8G8B8;
 	}
 	else if (mBitsChangedCount != theImage->mBitsChangedCount && !mIsTarget)
 	{
@@ -175,7 +173,50 @@ void DirectXRenderer::DeleteShader(Shader *theShader)
 
 uint32_t *DirectXRenderer::CaptureFrameBuffer()
 {
-	return nullptr;
+	D3D11_TEXTURE2D_DESC aStageDesc = {};
+	aStageDesc.Height = mHeight;
+	aStageDesc.Width = mWidth;
+	aStageDesc.MipLevels = 1;
+	aStageDesc.ArraySize = 1;
+	aStageDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+	aStageDesc.SampleDesc.Count = 1;
+	aStageDesc.SampleDesc.Quality = 0;
+	aStageDesc.Usage = D3D11_USAGE_STAGING;
+	aStageDesc.BindFlags = 0;
+	aStageDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	aStageDesc.MiscFlags = 0;
+
+	ID3D11Texture2D *aStageTex;
+	HRESULT hr = mDevice->CreateTexture2D(&aStageDesc, nullptr, &aStageTex);
+	if (FAILED(hr))
+	{
+		printf("[SexyAppFramework] - Failed to create Staging Texture to parse bits from GPU Texture\n");
+		return nullptr;
+	}
+
+	mDeviceContext->CopyResource(aStageTex, mRenderTexture);
+	D3D11_MAPPED_SUBRESOURCE aMap{};
+	hr = mDeviceContext->Map(aStageTex, 0, D3D11_MAP_READ, 0, &aMap);
+	if (FAILED(hr))
+	{
+		printf("[SexyAppFramework] - Failed to create map GPU pixels to CPU Texture\n");
+		aStageTex->Release();
+		return nullptr;
+	}
+	uint32_t *aGPUBits = new uint32_t[mWidth * mHeight];
+	size_t aRowBytes = mWidth * sizeof(uint32_t);
+	uint8_t *aSrc = static_cast<uint8_t *>(aMap.pData);
+	uint8_t *aDest = reinterpret_cast<uint8_t *>(aGPUBits);
+
+	for (UINT y = 0; y < mHeight; ++y)
+	{
+		memcpy(aDest + y * aRowBytes, aSrc + y * aMap.RowPitch, aRowBytes);
+	}
+
+	mDeviceContext->Unmap(aStageTex, 0);
+	aStageTex->Release();
+
+	return aGPUBits;
 }
 
 void DirectXRenderer::Cleanup()
@@ -851,8 +892,7 @@ GPUImage* DirectXRenderer::NewGPUImage()
 	return new DirectXImage(this);
 }
 
-void* DirectXRenderer::CreateTexture(
-	void* thePixels, int theWidth, int theHeight, RawPixelFormat thePixelFormat, int theAlignment)
+void* DirectXRenderer::CreateTexture(void* thePixels, int theWidth, int theHeight)
 {
 	ID3D11Texture2D* aTexture;
 	ID3D11ShaderResourceView* aTextureView;
@@ -1039,7 +1079,7 @@ bool DirectXRenderer::RecoverBits(MemoryImage *theImage)
 	aStageDesc.Width = theImage->mWidth;
 	aStageDesc.MipLevels = 1;
 	aStageDesc.ArraySize = 1;
-	aStageDesc.Format = theImage->mGPUFlags & ImageFlag_UseA4R4G4B4 ? DXGI_FORMAT_B4G4R4A4_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+	aStageDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
 	aStageDesc.SampleDesc.Count = 1;
 	aStageDesc.SampleDesc.Quality = 0;
 	aStageDesc.Usage = D3D11_USAGE_STAGING;
@@ -1055,7 +1095,7 @@ bool DirectXRenderer::RecoverBits(MemoryImage *theImage)
 		return false;
 	}
 
-	mDeviceContext->CopyResource(aStageTex, mRenderTexture);
+	mDeviceContext->CopyResource(aStageTex, aData->mTexture);
 	D3D11_MAPPED_SUBRESOURCE aMap{};
 	hr = mDeviceContext->Map(aStageTex, 0, D3D11_MAP_READ, 0, &aMap);
 	if (FAILED(hr))
@@ -1076,8 +1116,10 @@ bool DirectXRenderer::RecoverBits(MemoryImage *theImage)
 
 	theImage->SetBits(aGPUBits, aData->mWidth, aData->mHeight);
 
-	aStageTex->Release();
+	delete[] aGPUBits;
+
 	mDeviceContext->Unmap(aStageTex, 0);
+	aStageTex->Release();
 	return true;
 }
 

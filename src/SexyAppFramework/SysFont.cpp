@@ -375,7 +375,7 @@ void TrueTypeData::Init()
 
 		mAtlas.mGlyphs[aSetupChar] = aGlyph;
 	}
-	mAtlas.mAtlas = mApp->mRenderer->CreateTexture(anAtlasPixels, mAtlas.mWidth, mAtlas.mHeight, RawPixelFormat::RAW_FORMAT_RGBA, 1);
+	mAtlas.mAtlas = mApp->mRenderer->CreateTexture(anAtlasPixels, mAtlas.mWidth, mAtlas.mHeight);
 
 	delete[] anAtlasPixels;
 }
