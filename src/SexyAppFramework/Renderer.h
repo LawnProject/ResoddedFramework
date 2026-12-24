@@ -18,6 +18,7 @@ enum BlendMode
 	BLENDMODE_NORMAL,
 	BLENDMODE_ADD,
 	BLENDMODE_MULTIPLY,
+	NUM_BLEND_MODES,
 };
 
 enum TextureUVWrapMode
@@ -28,13 +29,14 @@ enum TextureUVWrapMode
 
 enum ImageFlags
 {
-
+	NUM_IMAGE_FLAGS,
 };
 
 enum RendererError
 {
 	ERROR_NONE,
 	ERROR_VSYNC,
+	NUM_RENDERER_ERRORS,
 };
 
 enum OutputFilteringMode
@@ -47,6 +49,7 @@ enum OutputFilteringMode
 enum RenderFeature
 {
 	FEATURE_VSYNC,
+	NUM_FEATURES,
 };
 
 enum RenderingBackend
