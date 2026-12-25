@@ -3,6 +3,7 @@
 #if SEXY_USE_OPENGL
 
 #include <string>
+#include <SDL3/SDL_video.h>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 #include "../Shader.h"
@@ -43,15 +44,37 @@ struct GLShaderActivator
 		// ignore cause rendering handles these
 	}
 };
+class OpenGLRenderer;
+
+struct CompileDataToSendToStupidThread
+{
+	GLenum mType;
+	const char *mShader;
+	GLuint mShaderResult;
+};
+
+struct ProgramDataToSendToStupidThread
+{
+	GLuint mShader;
+	GLuint *mProgramID;
+};
+
+struct LinkDataToSendToStupidThread
+{
+	std::unordered_map<ShaderStage, GLuint> mAttachedIds;
+	GLuint mProgramID;
+	GLint *mResult;
+};
+
 class GLShader : public Shader
 {
   private:
 	GLuint mProgramID;
-
+	OpenGLRenderer* mRenderer;
 	GLuint CompileShader(GLenum type, const std::string &source);
 
   public:
-	GLShader();
+	GLShader(OpenGLRenderer *theRenderer);
 	~GLShader();
 
 	virtual bool AttachStage(ShaderStage theStage, const std::string &theSource);

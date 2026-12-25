@@ -393,7 +393,7 @@ bool OpenGLRenderer::Flush()
 
 Shader *OpenGLRenderer::CreateShader()
 {
-	return new GLShader();
+	return new GLShader(this);
 }
 
 void OpenGLRenderer::ApplyBlendMode(BlendMode mode)
@@ -416,7 +416,7 @@ void OpenGLRenderer::ApplyBlendMode(BlendMode mode)
 
 void OpenGLRenderer::Resize()
 {
-	if (SDL_GetCurrentThreadID() != SDL_GetThreadID(nullptr))
+	if (!SDL_IsMainThread())
 		return;
 
 	int aWindowWidth, aWindowHeight;

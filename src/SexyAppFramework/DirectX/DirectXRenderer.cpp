@@ -978,7 +978,7 @@ bool DirectXRenderer::HasFeature(RenderFeature theFeature)
 }
 void DirectXRenderer::Resize()
 {
-	if (SDL_GetCurrentThreadID() != SDL_GetThreadID(nullptr))
+	if (!SDL_IsMainThread())
 		return;
 
 	int aWindowWidth, aWindowHeight;

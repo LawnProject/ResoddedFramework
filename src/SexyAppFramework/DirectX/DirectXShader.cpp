@@ -123,6 +123,13 @@ bool DirectXShader::AttachStage(ShaderStage theStage, const std::string &theSour
 			aDXCompiler.set_decoration(aVar.id, spv::DecorationLocation, it->second);
 	}
 
+	uint32_t aNextTextureSlot = 1;
+	for (auto &aImage : aRes.sampled_images)
+	{
+		uint32_t aSlot = (aImage.name == "uTexture") ? 0 : aNextTextureSlot++;
+		aDXCompiler.set_decoration(aImage.id, spv::DecorationBinding, aSlot);
+	}
+
 	std::string aHLSLResult = aDXCompiler.compile();
 
 	ID3DBlob *aErrorBlob = nullptr;
@@ -214,15 +221,6 @@ bool DirectXShader::AttachStage(ShaderStage theStage, const std::string &theSour
 	D3D11_SHADER_DESC aShaderDesc;
 	aReflector->GetDesc(&aShaderDesc);
 
-	UINT aSizeBuffer = 0;
-	if (aShaderDesc.ConstantBuffers > 1)
-		printf("[SexyAppFramework] - Shader has %u constant buffers, only the first is used\n", aShaderDesc.ConstantBuffers);
-	else if (aShaderDesc.ConstantBuffers == 0)
-	{
-		aReflector->Release();
-		return true;
-	}
-
 	DirectXVariableBuffer &aVariableContainer = theStage == STAGE_VERTEX ? mVertexVariables : mPixelVariables;
 
 	for (UINT i = 0; i < aShaderDesc.BoundResources; i++)
@@ -232,6 +230,15 @@ bool DirectXShader::AttachStage(ShaderStage theStage, const std::string &theSour
 
 		if (aBind.Type == D3D_SIT_TEXTURE)
 			aVariableContainer.mTextureSlots[aBind.Name] = aBind.BindPoint;
+	}
+
+	UINT aSizeBuffer = 0;
+	if (aShaderDesc.ConstantBuffers > 1)
+		printf("[SexyAppFramework] - Shader has %u constant buffers, only the first is used\n", aShaderDesc.ConstantBuffers);
+	else if (aShaderDesc.ConstantBuffers == 0)
+	{
+		aReflector->Release();
+		return true;
 	}
 
 	ID3D11ShaderReflectionConstantBuffer *aBuffer = aReflector->GetConstantBufferByIndex(0);
@@ -273,29 +280,13 @@ bool DirectXShader::Finalize()
 	if (mPixelShader == nullptr)
 		AttachStage(STAGE_FRAGMENT, Renderer::gDefaultFragmentShader);
 
-	if (!mVertexVariables.mCPUBuffer.empty())
-	{
-		D3D11_MAPPED_SUBRESOURCE m;
-		mRenderer->mDeviceContext->Map(mVertexVariables.mGPUBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m);
-		memcpy(m.pData, mVertexVariables.mCPUBuffer.data(), mVertexVariables.mCPUBuffer.size());
-		mRenderer->mDeviceContext->Unmap(mVertexVariables.mGPUBuffer, 0);
-		mRenderer->mDeviceContext->VSSetConstantBuffers(0, 1, &mVertexVariables.mGPUBuffer);
-	}
-
-	if (!mPixelVariables.mCPUBuffer.empty())
-	{
-		D3D11_MAPPED_SUBRESOURCE m;
-		mRenderer->mDeviceContext->Map(mPixelVariables.mGPUBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m);
-		memcpy(m.pData, mPixelVariables.mCPUBuffer.data(), mPixelVariables.mCPUBuffer.size());
-		mRenderer->mDeviceContext->Unmap(mPixelVariables.mGPUBuffer, 0);
-		mRenderer->mDeviceContext->PSSetConstantBuffers(0, 1, &mPixelVariables.mGPUBuffer);
-	}
-	return true;
+	return mVertexShader != nullptr && mPixelShader != nullptr;
 }
 
 void DirectXShader::ApplyValues()
 {
 	mNumShaderViews = 0;
+	std::fill(std::begin(mShaderResourceViews), std::end(mShaderResourceViews), nullptr);
 	for (const auto &value : mValues)
 	{
 		auto aPS = mPixelVariables.mVariableInfo.find(value.first);
@@ -308,10 +299,12 @@ void DirectXShader::ApplyValues()
 		if (std::holds_alternative<Image *>(value.second))
 		{
 			auto it = mPixelVariables.mTextureSlots.find(value.first);
-			if (it != mPixelVariables.mTextureSlots.end())
+			if (it != mPixelVariables.mTextureSlots.end() && it->second >= 1)
 			{
-				mShaderResourceViews[it->second] = static_cast<DirectXTextureData *>(dynamic_cast<DirectXImage *>(std::get<Image *>(value.second))->mGPUData)->mTextureView;
-				mNumShaderViews++;
+				DirectXImage *anImage = dynamic_cast<DirectXImage *>(std::get<Image *>(value.second));
+				mRenderer->CreateImageTexture(anImage); //just in case
+				mShaderResourceViews[it->second - 1] = static_cast<DirectXTextureData *>(anImage->mGPUData)->mTextureView;
+				mNumShaderViews = std::max<UINT>(mNumShaderViews, it->second);
 			}
 		}
 	}

@@ -7,8 +7,86 @@
 #include <SexyAppFramework/Graphics.h>
 #include <SexyAppFramework/Renderer.h>
 
-// IMPORTANT TODO: REWRITE THIS AS A GLSL SHADER!!!!
+const char *gPoolFragmentShader = R"glsl(
+#version 330 core
 
+in vec2 vPos;
+in vec2 vTexCoord;
+in vec4 vColor;
+
+uniform sampler2D uCausticEffect;
+uniform sampler2D uTexture;
+uniform bool uUseTexture;
+uniform int uBlendMode;
+uniform int uPoolCounter;
+
+out vec4 FragColor;
+
+uint GetCaustic(uint u, uint v)
+{
+	float aPixel = texelFetch(uCausticEffect, ivec2(u, v), 0).r * 255;
+	return uint(round(aPixel));
+}
+
+uint BilinearLookupFixedPoint(uint u, uint v)
+{
+	uint timeU = u & 0xFFFF0000U;
+	uint timeV = v & 0xFFFF0000U;
+	uint factorU1 = ((u - timeU) & 0x0000FFFEU) + 1U;
+	uint factorV1 = ((v - timeV) & 0x0000FFFEU) + 1U;
+	uint factorU0 = 65536U - factorU1;
+	uint factorV0 = 65536U - factorV1;
+	uint indexU0 = (timeU >> 16U) % 256U;
+	uint indexU1 = ((timeU >> 16U) + 1U) % 256U;
+	uint indexV0 = (timeV >> 16) % 256U;
+	uint indexV1 = ((timeV >> 16U) + 1U) % 256U;
+
+	return ((((factorU0 * factorV1) / 65536U) * GetCaustic(indexU0, indexV1)) / 65536U) +
+	       ((((factorU1 * factorV1) / 65536U) * GetCaustic(indexU1, indexV1)) / 65536U) +
+	       ((((factorU0 * factorV0) / 65536U) * GetCaustic(indexU0, indexV0)) / 65536U) +
+	       ((((factorU1 * factorV0) / 65536U) * GetCaustic(indexU1, indexV0)) / 65536U);
+}
+
+void main() 
+{
+	uint x = uint(fract(vTexCoord.x) * 128.0); // CAUSTIC_IMAGE_WIDTH
+	uint y = uint(fract(vTexCoord.y) * 64.0);
+	uint counter = uint(uPoolCounter);
+
+	uint timeV1 = (256U - y) << 17U;
+	uint timeV0 = y << 17U;
+	uint timeU = x << 17U;
+	uint timePool0 = counter << 16U;
+	uint timePool1 = ((counter & 65535U) + 1U) << 16U;
+	uint a1 = BilinearLookupFixedPoint(timeU - timePool1 / 6U, timeV1 + timePool0 / 8U);
+	uint a0 = BilinearLookupFixedPoint(timeU + timePool0 / 10U, timeV0);
+	uint a = ((a0 + a1) / 2U);
+
+	uint alpha;
+	if (a >= 160U)
+	{
+		alpha = 255U - 2U * (a - 160U);
+	}
+	else if (a >= 128U)
+	{
+		alpha = 5U * (a - 128U);
+	}
+	else
+	{
+		alpha = 0U;
+	}
+
+	vec4 src = vec4(1.0, 1.0, 1.0, (alpha / 3U) / 255.0);
+	if (uBlendMode == 2)
+	{
+		FragColor = vec4(src.rgb * src.a, src.a);
+	}
+	else
+	{
+		FragColor = src * vColor;
+	}
+}
+)glsl";
 void PoolEffect::PoolEffectInitialize()
 {
 	TodHesitationBracket aHesitation("PoolEffectInitialize");
@@ -24,83 +102,15 @@ void PoolEffect::PoolEffectInitialize()
 	memset(mCausticImage->mBits, 0xFF, CAUSTIC_IMAGE_WIDTH * CAUSTIC_IMAGE_HEIGHT * 4);
 	mCausticImage->mBits[CAUSTIC_IMAGE_WIDTH * CAUSTIC_IMAGE_HEIGHT] = MEMORYCHECK_ID;
 
-	mCausticGrayscaleImage = new unsigned char[256 * 256];
-	MemoryImage *aCausticGrayscaleImage = (MemoryImage *)IMAGE_POOL_CAUSTIC_EFFECT;
-	int index = 0;
-	for (int x = 0; x < 256; x++)
-	{
-		for (int y = 0; y < 256; y++)
-		{
-			mCausticGrayscaleImage[index] = (unsigned char)aCausticGrayscaleImage->mBits[index];
-			index++;
-		}
-	}
+	mShader = mApp->mRenderer->CreateShader();
+	mShader->AttachStage(STAGE_FRAGMENT, gPoolFragmentShader);
+	mShader->Finalize();
 }
 
 void PoolEffect::PoolEffectDispose()
 {
 	delete mCausticImage;
-	delete[] mCausticGrayscaleImage;
-}
-
-unsigned int PoolEffect::BilinearLookupFixedPoint(unsigned int u, unsigned int v)
-{
-	unsigned int timeU = u & 0xFFFF0000;
-	unsigned int timeV = v & 0xFFFF0000;
-	unsigned int factorU1 = ((u - timeU) & 0x0000FFFE) + 1;
-	unsigned int factorV1 = ((v - timeV) & 0x0000FFFE) + 1;
-	unsigned int factorU0 = 65536 - factorU1;
-	unsigned int factorV0 = 65536 - factorV1;
-	unsigned int indexU0 = (timeU >> 16) % 256;
-	unsigned int indexU1 = ((timeU >> 16) + 1) % 256;
-	unsigned int indexV0 = (timeV >> 16) % 256;
-	unsigned int indexV1 = ((timeV >> 16) + 1) % 256;
-
-	return ((((factorU0 * factorV1) / 65536) * mCausticGrayscaleImage[indexV1 * 256 + indexU0]) / 65536) +
-	       ((((factorU1 * factorV1) / 65536) * mCausticGrayscaleImage[indexV1 * 256 + indexU1]) / 65536) +
-	       ((((factorU0 * factorV0) / 65536) * mCausticGrayscaleImage[indexV0 * 256 + indexU0]) / 65536) +
-	       ((((factorU1 * factorV0) / 65536) * mCausticGrayscaleImage[indexV0 * 256 + indexU1]) / 65536);
-}
-
-void PoolEffect::UpdateWaterEffect(Sexy::Graphics *g)
-{
-	int idx = 0;
-	for (int y = 0; y < CAUSTIC_IMAGE_HEIGHT; y++)
-	{
-		int timeV1 = (256 - y) << 17;
-		int timeV0 = y << 17;
-
-		for (int x = 0; x < CAUSTIC_IMAGE_WIDTH; x++)
-		{
-			uint32_t *pix = &mCausticImage->mBits[idx];
-
-			int timeU = x << 17;
-			int timePool0 = mPoolCounter << 16;
-			int timePool1 = ((mPoolCounter & 65535) + 1) << 16;
-			int a1 = (unsigned char)BilinearLookupFixedPoint(timeU - timePool1 / 6, timeV1 + timePool0 / 8);
-			int a0 = (unsigned char)BilinearLookupFixedPoint(timeU + timePool0 / 10, timeV0);
-			unsigned char a = (unsigned char)((a0 + a1) / 2);
-
-			unsigned char alpha;
-			if (a >= 160U)
-			{
-				alpha = 255 - 2 * (a - 160U);
-			}
-			else if (a >= 128U)
-			{
-				alpha = 5 * (a - 128U);
-			}
-			else
-			{
-				alpha = 0;
-			}
-
-			*pix = (*pix & 0x00FFFFFF) + (((int)alpha / 3) << 24);
-			idx++;
-		}
-	}
-
-	++mCausticImage->mBitsChangedCount;
+	mApp->mRenderer->DeleteShader(mShader);
 }
 
 void PoolEffect::PoolEffectDraw(Sexy::Graphics *g, bool theIsNight)
@@ -229,11 +239,16 @@ void PoolEffect::PoolEffectDraw(Sexy::Graphics *g, bool theIsNight)
 		g->DrawTrianglesTex(IMAGE_POOL_SHADING, aVertArray[1], 150);
 	}
 
-	UpdateWaterEffect(g);
+	mShader->SetValue("uPoolCounter", mPoolCounter);
+	mShader->SetValue("uCausticEffect", IMAGE_POOL_CAUSTIC_EFFECT);
+	mApp->mRenderer->mCurrentShader = mShader;
+
 	Renderer *aRenderer = ((GPUImage *)g->mDestImage)->mRenderer;
 	aRenderer->mCurrentUVWrapMode = UV_WRAP;
 	g->DrawTrianglesTex(mCausticImage, aVertArray[2], 150);
 	aRenderer->mCurrentUVWrapMode = UV_CLAMP;
+
+	mApp->mRenderer->mCurrentShader = nullptr;
 }
 
 void PoolEffect::PoolEffectUpdate()

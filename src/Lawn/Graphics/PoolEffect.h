@@ -7,6 +7,7 @@ constexpr const int CAUSTIC_IMAGE_HEIGHT = 64;
 namespace Sexy
 {
 class MemoryImage;
+class Shader;
 class Graphics;
 }; // namespace Sexy
 
@@ -14,8 +15,8 @@ class LawnApp;
 class PoolEffect
 {
   public:
-	unsigned char *mCausticGrayscaleImage;
 	Sexy::MemoryImage *mCausticImage;
+	Sexy::Shader *mShader;
 	LawnApp *mApp;
 	int mPoolCounter;
 
@@ -23,9 +24,6 @@ class PoolEffect
 	void PoolEffectInitialize();
 	void PoolEffectDispose();
 	void PoolEffectDraw(Sexy::Graphics *g, bool theIsNight);
-	void UpdateWaterEffect(Sexy::Graphics *g);
-	unsigned int BilinearLookupFixedPoint(unsigned int u, unsigned int v);
-	//unsigned int		BilinearLookup(float u, float v);
 	void PoolEffectUpdate();
 };
 
