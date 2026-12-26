@@ -301,6 +301,7 @@ Font *SysFont::Duplicate()
 {
 	return new SysFont(*this);
 }
+
 void TrueTypeData::Init()
 {
 	if (mFace == nullptr)
@@ -315,69 +316,64 @@ void TrueTypeData::Init()
 	}
 	mAtlas.mGlyphs.clear();
 
-	int aLastX = mAtlas.mPadding;
-	int aLastY = mAtlas.mPadding;
+	int aGlyphX = mAtlas.mPadding;
+	int aGlpyhY = mAtlas.mPadding;
 	int aRowHeight = 0;
-	uint32_t *anAtlasPixels = new uint32_t[mAtlas.mWidth * mAtlas.mHeight]; //TODO: RESIZE TO FIT ALL CHARACTERS PROPERLY
-	std::vector<uint32_t> aWantedChar;
+	std::vector<uint32_t> anAtlasPixels;
+	anAtlasPixels.resize(mAtlas.mWidth * mAtlas.mHeight, 0x00000000);
 
-	for (char c = ' '; c <= '~'; c++)
-		aWantedChar.push_back(c);
-	for (uint32_t c = 0x00A0; c < 0x024F; c++)
-		aWantedChar.push_back(c);
-	for (uint32_t aSetupChar : aWantedChar)
+	uint32_t aGlyphIndex;
+	uint32_t aCharCode = FT_Get_First_Char(mFace, &aGlyphIndex);
+	while (aGlyphIndex != 0)
 	{
-		GlpyhAtlasEntry aGlyph;
-		FT_Load_Char(mFace, aSetupChar, FT_LOAD_RENDER);
+		FT_Load_Glyph(mFace, aGlyphIndex, FT_LOAD_DEFAULT);
 
 		if (mBold)
 		{
 			FT_GlyphSlot_Embolden(mFace->glyph);
 		}
+		FT_Render_Glyph(mFace->glyph, FT_RENDER_MODE_NORMAL);
 
 		FT_Bitmap &aBitmap = mFace->glyph->bitmap;
 
-		aGlyph.mX = aLastX;
-		aGlyph.mY = aLastY;
+		if (aGlyphX + aBitmap.width + mAtlas.mPadding > mAtlas.mWidth)
+		{
+			aGlyphX = mAtlas.mPadding;
+			aGlpyhY += aRowHeight + mAtlas.mPadding;
+			aRowHeight = 0;
+		}
+		
+		while (aGlpyhY + aBitmap.rows + mAtlas.mPadding > mAtlas.mHeight)
+		{
+			mAtlas.mHeight *= 2;
+			anAtlasPixels.resize(mAtlas.mWidth * mAtlas.mHeight, 0x00000000);
+		}
+
+		GlpyhAtlasEntry aGlyph;
+		aGlyph.mX = aGlyphX;
+		aGlyph.mY = aGlpyhY;
 		aGlyph.mWidth = aBitmap.width;
 		aGlyph.mHeight = aBitmap.rows;
 		aGlyph.mBearingX = mFace->glyph->bitmap_left;
 		aGlyph.mBearingY = mFace->glyph->bitmap_top;
 		aGlyph.mAdvance = mFace->glyph->advance.x >> 6;
-		if (aLastX + aGlyph.mWidth + mAtlas.mPadding > mAtlas.mWidth)
-		{
-			aLastX = mAtlas.mPadding;
-			aLastY += aRowHeight + mAtlas.mPadding;
-			aRowHeight = 0;
-		}
+
 		aRowHeight = std::max(aRowHeight, aGlyph.mHeight);
-		aLastX += aGlyph.mWidth + mAtlas.mPadding;
-		uint32_t *aConvertedPixels = new uint32_t[aGlyph.mWidth * aGlyph.mHeight];
-		int i = 0;
-		for (int y = 0; y < aGlyph.mHeight; y++)
+
+		for (int y = 0; y < aBitmap.rows; y++)
 		{
-			for (int x = 0; x < aGlyph.mWidth; x++)
+			for (int x = 0; x < aBitmap.width; x++)
 			{
 				uint8_t anAlpha = aBitmap.buffer[y * aBitmap.pitch + x];
-				aConvertedPixels[i++] = (anAlpha << 24) | 0x00FFFFFF;
+				anAtlasPixels[(aGlpyhY + y) * mAtlas.mWidth + (aGlyphX + x)] = ((anAlpha << 24)) | 0x00FFFFFF;
 			}
 		}
+		aGlyphX += aGlyph.mWidth + mAtlas.mPadding;
 
-		for (int y = 0; y < aGlyph.mHeight; ++y)
-		{
-			uint32_t *aDest = anAtlasPixels + (aGlyph.mY + y) * mAtlas.mWidth + aGlyph.mX;
-			uint32_t *aSrc = aConvertedPixels + y * aGlyph.mWidth;
-
-			memcpy(aDest, aSrc, aGlyph.mWidth * sizeof(uint32_t));
-		}
-
-		delete[] aConvertedPixels;
-
-		mAtlas.mGlyphs[aSetupChar] = aGlyph;
+		mAtlas.mGlyphs[aCharCode] = aGlyph;
+		aCharCode = FT_Get_Next_Char(mFace, aCharCode, &aGlyphIndex);
 	}
-	mAtlas.mAtlas = mApp->mRenderer->CreateTexture(anAtlasPixels, mAtlas.mWidth, mAtlas.mHeight);
-
-	delete[] anAtlasPixels;
+	mAtlas.mAtlas = mApp->mRenderer->CreateTexture(anAtlasPixels.data(), mAtlas.mWidth, mAtlas.mHeight);
 }
 
 TrueTypeData::~TrueTypeData()

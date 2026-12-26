@@ -749,6 +749,11 @@ void DirectXRenderer::Prepare()
 
 bool DirectXRenderer::Flush()
 {
+	if (mApp->mRenderHighResolution)
+	{
+		mDeviceContext->OMSetRenderTargets(1, &mRenderView, nullptr);
+		mDeviceContext->RSSetViewports(1, &mViewport);
+	}
 	DirectXShader *theShader = (DirectXShader *)mDefaultShader;
 	SexyMatrix4 aMat;
 	memcpy(aMat.m, mProjectionMatrix.r, sizeof(aMat.m)); // to not create extra overrides
@@ -772,12 +777,29 @@ bool DirectXRenderer::Flush()
 
 		if (command.mHasClipRect)
 		{
-			D3D11_RECT aNativeRect = { command.mClipRect.mX, command.mClipRect.mY, command.mClipRect.mX + command.mClipRect.mWidth, command.mClipRect.mY + command.mClipRect.mHeight };
-			mDeviceContext->RSSetScissorRects(1, &aNativeRect);
+			if (mApp->mRenderHighResolution)
+			{
+				float scaleX = (float)mPresentationRect.mWidth / mWidth;
+				float scaleY = (float)mPresentationRect.mHeight / mHeight;
+
+				int sX = (int)(command.mClipRect.mX * scaleX);
+				int sY = (int)(command.mClipRect.mY * scaleY);
+				int sW = (int)(command.mClipRect.mWidth * scaleX);
+				int sH = (int)(command.mClipRect.mHeight * scaleY);
+				D3D11_RECT aNativeRect = { mPresentationRect.mX + sX, mPresentationRect.mY + sY, mPresentationRect.mX + sX + sW, mPresentationRect.mX + sY + sH };
+				mDeviceContext->RSSetScissorRects(1, &aNativeRect);
+			}
+			else
+			{
+				D3D11_RECT aNativeRect = { command.mClipRect.mX, command.mClipRect.mY, command.mClipRect.mX + command.mClipRect.mWidth, command.mClipRect.mY + command.mClipRect.mHeight };
+				mDeviceContext->RSSetScissorRects(1, &aNativeRect);
+			}
 		}
 		else
 		{
 			D3D11_RECT aScreenRect = { 0, 0, mWidth, mHeight };
+			if (mApp->mRenderHighResolution)
+				aScreenRect = { mPresentationRect.mX, mPresentationRect.mY, mPresentationRect.mX + mPresentationRect.mWidth, mPresentationRect.mY + mPresentationRect.mHeight };
 			mDeviceContext->RSSetScissorRects(1, &aScreenRect);
 		}
 		mDeviceContext->OMSetBlendState(mBlendStates[command.mBlendMode], NULL, 0xFFFFFFFF);
@@ -802,7 +824,7 @@ bool DirectXRenderer::Flush()
 			mDeviceContext->PSSetShaderResources(1, theShader->mNumShaderViews, theShader->mShaderResourceViews); // Slot 1...theShader->mNumShaderViews
 		}
 
-		std::fill(mSamplerArray, mSamplerArray + theShader->mNumShaderViews + 1, command.mFilterMode == 0 ? mSamplers[command.mUVWrapMode].mLinearSampler : mSamplers[command.mUVWrapMode].mPointSampler);
+		std::fill(mSamplerArray, mSamplerArray + theShader->mNumShaderViews + 1, command.mFilterMode == OutputFilteringMode::MODE_LINEAR ? mSamplers[command.mUVWrapMode].mLinearSampler : mSamplers[command.mUVWrapMode].mPointSampler);
 		mDeviceContext->PSSetSamplers(0, theShader->mNumShaderViews + 1, mSamplerArray);
 
 		UINT stride = sizeof(DXVertex), offset = 0;
@@ -818,63 +840,66 @@ bool DirectXRenderer::Flush()
 
 void DirectXRenderer::End()
 {
-	DXVertex aScreenQuad[4] = {
-		{ { 0.0f, 0.0f },                    { 0, 0 }, { 1, 1, 1, 1 } },
-		{ { (float)mWidth, 0.0f },           { 1, 0 }, { 1, 1, 1, 1 } },
-		{ { (float)mWidth, (float)mHeight }, { 1, 1 }, { 1, 1, 1, 1 } },
-		{ { 0.0f, (float)mHeight },          { 0, 1 }, { 1, 1, 1, 1 } },
-	};
-	uint32_t aScreenIndices[6] = { 0, 1, 2, 2, 3, 0 };
+	if (!mApp->mRenderHighResolution)
+	{
+		DXVertex aScreenQuad[4] = {
+			{ { 0.0f, 0.0f },                    { 0, 0 }, { 1, 1, 1, 1 } },
+			{ { (float)mWidth, 0.0f },           { 1, 0 }, { 1, 1, 1, 1 } },
+			{ { (float)mWidth, (float)mHeight }, { 1, 1 }, { 1, 1, 1, 1 } },
+			{ { 0.0f, (float)mHeight },          { 0, 1 }, { 1, 1, 1, 1 } },
+		};
+		uint32_t aScreenIndices[6] = { 0, 1, 2, 2, 3, 0 };
 
-	float aClearColor[4] = { 0, 0, 0, 1 };
-	mDeviceContext->OMSetRenderTargets(1, &mRenderView, nullptr);
-	mDeviceContext->ClearRenderTargetView(mRenderView, aClearColor);
-	D3D11_VIEWPORT aPresentVP = {
-		(float)mPresentationRect.mX, (float)mPresentationRect.mY,
-		(float)mPresentationRect.mWidth, (float)mPresentationRect.mHeight, 0.0f, 1.0f
-	};
-	mDeviceContext->RSSetViewports(1, &aPresentVP);
-	mDeviceContext->OMSetBlendState(mBlendStates[BLENDMODE_NORMAL], nullptr, 0xFFFFFFFF);
+		float aClearColor[4] = { 0, 0, 0, 1 };
+		mDeviceContext->OMSetRenderTargets(1, &mRenderView, nullptr);
+		mDeviceContext->ClearRenderTargetView(mRenderView, aClearColor);
+		D3D11_VIEWPORT aPresentVP = {
+			(float)mPresentationRect.mX, (float)mPresentationRect.mY,
+			(float)mPresentationRect.mWidth, (float)mPresentationRect.mHeight, 0.0f, 1.0f
+		};
+		mDeviceContext->RSSetViewports(1, &aPresentVP);
+		mDeviceContext->OMSetBlendState(mBlendStates[BLENDMODE_NORMAL], nullptr, 0xFFFFFFFF);
 
-	int aWindowWidth, aWindowHeight;
-	SDL_GetWindowSizeInPixels(mApp->mWindow->mInternalWindow, &aWindowWidth, &aWindowHeight);
-	D3D11_RECT aFullRect = { 0, 0, aWindowWidth, aWindowHeight };
-	mDeviceContext->RSSetScissorRects(1, &aFullRect);
+		int aWindowWidth, aWindowHeight;
+		SDL_GetWindowSizeInPixels(mApp->mWindow->mInternalWindow, &aWindowWidth, &aWindowHeight);
+		D3D11_RECT aFullRect = { 0, 0, aWindowWidth, aWindowHeight };
+		mDeviceContext->RSSetScissorRects(1, &aFullRect);
 
-	DirectXShader *theShader = (DirectXShader *)mDefaultShader;
+		DirectXShader *theShader = (DirectXShader *)mDefaultShader;
 
-	SexyMatrix4 aMat;
-	memcpy(aMat.m, mProjectionMatrix.r, sizeof(aMat.m));
+		SexyMatrix4 aMat;
+		memcpy(aMat.m, mProjectionMatrix.r, sizeof(aMat.m));
 
-	theShader->SetValue("uProjection", aMat);
-	mDeviceContext->IASetInputLayout(theShader->mLayout);
+		theShader->SetValue("uProjection", aMat);
+		mDeviceContext->IASetInputLayout(theShader->mLayout);
 
-	mDeviceContext->VSSetShader(theShader->mVertexShader, NULL, 0);
-	mDeviceContext->PSSetShader(theShader->mPixelShader, NULL, 0);
+		mDeviceContext->VSSetShader(theShader->mVertexShader, NULL, 0);
+		mDeviceContext->PSSetShader(theShader->mPixelShader, NULL, 0);
 
-	D3D11_MAPPED_SUBRESOURCE aBufferAccess;
-	mDeviceContext->Map(mVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &aBufferAccess);
-	memcpy(aBufferAccess.pData, aScreenQuad, 4 * sizeof(DXVertex));
-	mDeviceContext->Unmap(mVertexBuffer, 0);
+		D3D11_MAPPED_SUBRESOURCE aBufferAccess;
+		mDeviceContext->Map(mVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &aBufferAccess);
+		memcpy(aBufferAccess.pData, aScreenQuad, 4 * sizeof(DXVertex));
+		mDeviceContext->Unmap(mVertexBuffer, 0);
 
-	mDeviceContext->Map(mIndexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &aBufferAccess);
-	memcpy(aBufferAccess.pData, aScreenIndices, 6 * sizeof(uint32_t));
-	mDeviceContext->Unmap(mIndexBuffer, 0);
+		mDeviceContext->Map(mIndexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &aBufferAccess);
+		memcpy(aBufferAccess.pData, aScreenIndices, 6 * sizeof(uint32_t));
+		mDeviceContext->Unmap(mIndexBuffer, 0);
 
-	theShader->SetValue("uUseTexture", 1);
-	theShader->SetValue("uBlendMode", 0);
-	theShader->ApplyValues();
+		theShader->SetValue("uUseTexture", 1);
+		theShader->SetValue("uBlendMode", 0);
+		theShader->ApplyValues();
 
-	mDeviceContext->PSSetShaderResources(0, 1, &mRenderTextureShaderView);
+		mDeviceContext->PSSetShaderResources(0, 1, &mRenderTextureShaderView);
 
-	ID3D11SamplerState* aSampler = mApp->mScreenFiltering == MODE_LINEAR ? mSamplers[UV_CLAMP].mLinearSampler : mSamplers[UV_CLAMP].mPointSampler;
-	mDeviceContext->PSSetSamplers(0, 1, &aSampler);
+		ID3D11SamplerState *aSampler = mApp->mScreenFiltering == OutputFilteringMode::MODE_LINEAR ? mSamplers[UV_CLAMP].mLinearSampler : mSamplers[UV_CLAMP].mPointSampler;
+		mDeviceContext->PSSetSamplers(0, 1, &aSampler);
 
-	UINT stride = sizeof(DXVertex), offset = 0;
-	mDeviceContext->IASetVertexBuffers(0, 1, &mVertexBuffer, &stride, &offset);
-	mDeviceContext->IASetIndexBuffer(mIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-	mDeviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	mDeviceContext->DrawIndexed(6, 0, 0);
+		UINT stride = sizeof(DXVertex), offset = 0;
+		mDeviceContext->IASetVertexBuffers(0, 1, &mVertexBuffer, &stride, &offset);
+		mDeviceContext->IASetIndexBuffer(mIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+		mDeviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+		mDeviceContext->DrawIndexed(6, 0, 0);
+	}
 	UINT aSyncInterval = mApp->mWaitForVSync ? 1 : 0;
 	UINT aPresentFlags = aSyncInterval == 0 ? DXGI_PRESENT_ALLOW_TEARING : 0;
 
@@ -1034,11 +1059,27 @@ void DirectXRenderer::Resize()
 	    &mRenderView);
 
 	aBackBufferPtr->Release();
+
+	if (mApp->mRenderHighResolution)
+	{
+		mViewport.Width = (float)mPresentationRect.mWidth;
+		mViewport.Height = (float)mPresentationRect.mHeight;
+		mViewport.TopLeftX = (float)mPresentationRect.mX;
+		mViewport.TopLeftY = (float)mPresentationRect.mY;
+	}
+	else
+	{
+		mViewport.Width = (float)mWidth;
+		mViewport.Height = (float)mHeight;
+		mViewport.TopLeftX = 0.0f;
+		mViewport.TopLeftY = 0.0f;
+	}
+	mDeviceContext->RSSetViewports(1, &mViewport);
 }
 
 RendererError DirectXRenderer::UpdateVSync()
 {
-	return RendererError();
+	return RendererError::ERROR_NONE;
 }
 
 bool DirectXRenderer::CreateImageTexture(MemoryImage *theImage)
@@ -1225,7 +1266,7 @@ void DirectXRenderer::Blt(Image *theImage,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = linearFilter ? 0 : 1;
+	aCmd.mFilterMode = linearFilter ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	DX_GEN_UVS(theSrcRect.mX, theSrcRect.mY, theSrcRect.mWidth, theSrcRect.mHeight, theImage->mWidth, theImage->mHeight)
@@ -1258,7 +1299,7 @@ void DirectXRenderer::BltClipF(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = mApp->mScreenFiltering ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	DX_GEN_UVS(theSrcRect.mX, theSrcRect.mY, theSrcRect.mWidth, theSrcRect.mHeight, theImage->mWidth, theImage->mHeight)
@@ -1290,7 +1331,7 @@ void DirectXRenderer::BltMirror(Image *theImage,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = linearFilter ? 0 : 1;
+	aCmd.mFilterMode = linearFilter ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	float u0 = (float)(theSrcRect.mX) / (float)(theImage->mWidth);
@@ -1333,7 +1374,7 @@ void DirectXRenderer::StretchBlt(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = fastStretch ? 1 : 0;
+	aCmd.mFilterMode = fastStretch ? OutputFilteringMode::MODE_NEAREST : OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theDestRect.mX, theDestRect.mY, theDestRect.mWidth, theDestRect.mHeight)
 	float u0 = (float)(theSrcRect.mX) / (float)(theImage->mWidth);
@@ -1395,7 +1436,7 @@ void DirectXRenderer::BltRotated(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = mApp->mScreenFiltering ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	XMFLOAT2 aPivot = { theRotCenterX + theX, theRotCenterY + theY };
@@ -1446,7 +1487,7 @@ void DirectXRenderer::BltTransformed(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = linearFilter ? 0 : 1;
+	aCmd.mFilterMode = linearFilter ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	float aWidth = static_cast<float>(theSrcRect.mWidth);
@@ -1485,7 +1526,7 @@ void DirectXRenderer::DrawLine(
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = 1;
+	aCmd.mFilterMode = mApp->mScreenFiltering ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1};
 	XMFLOAT2 p0 = { (float)theStartX, (float)theStartY };
 	XMFLOAT2 p1 = { (float)theEndX, (float)theEndY };
@@ -1510,7 +1551,7 @@ void DirectXRenderer::FillRect(const Rect &theRect, const Color &theColor, int t
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = 1;
+	aCmd.mFilterMode = mApp->mScreenFiltering ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theRect.mX, theRect.mY, theRect.mWidth, theRect.mHeight)
 	DX_GEN_UVS(0, 0, theRect.mWidth, theRect.mHeight, theRect.mWidth, theRect.mHeight)
@@ -1532,7 +1573,7 @@ void DirectXRenderer::DrawTriangle(
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = 1;
+	aCmd.mFilterMode = mApp->mScreenFiltering ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2 };
 	Color aP1Color = Color(p1.color);
 	Color aP2Color = Color(p2.color);
@@ -1594,7 +1635,7 @@ void DirectXRenderer::DrawTriangleTex(const TriVertex &p1,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = blend ? 0 : 1;
+	aCmd.mFilterMode = blend ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2 };
 	Color aP1Color = Color(p1.color);
 	Color aP2Color = Color(p2.color);
@@ -1657,7 +1698,7 @@ void DirectXRenderer::DrawTrianglesTex(const TriVertex theVertices[][3],
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = blend ? 0 : 1;
+	aCmd.mFilterMode = blend ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = {};
 	int anIndex = 0;
 
@@ -1737,64 +1778,18 @@ void DirectXRenderer::FillPoly(const Point theVertices[],
 
 	for (int i = 1; i < theNumVertices - 1; ++i)
 	{
-		TriVertex p1, p2, p3;
+		TriVertex v0, v1, v2;
 
-		p1.x = theVertices[0].mX + tx;
-		p1.y = theVertices[0].mY + ty;
+		v0.x = theVertices[0].mX + tx;
+		v0.y = theVertices[0].mY + ty;
 
-		p2.x = theVertices[i].mX + tx;
-		p2.y = theVertices[i].mY + ty;
+		v1.x = theVertices[i].mX + tx;
+		v1.y = theVertices[i].mY + ty;
 
-		p3.x = theVertices[i + 1].mX + tx;
-		p3.y = theVertices[i + 1].mY + ty;
+		v2.x = theVertices[i + 1].mX + tx;
+		v2.y = theVertices[i + 1].mY + ty;
 
-		DXDrawCommand aCmd;
-		aCmd.mTexture = nullptr;
-		aCmd.mPrimitiveType = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-		aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
-		aCmd.mUVWrapMode = mCurrentUVWrapMode;
-		aCmd.mHasClipRect = false;
-		aCmd.mShader = (DirectXShader *)GetCurrentShader();
-		aCmd.mFilterMode = 1;
-		aCmd.mIndices = { 0, 1, 2 };
-		Color aP1Color = Color(p1.color);
-		Color aP2Color = Color(p2.color);
-		Color aP3Color = Color(p3.color);
-		XMFLOAT4 aColor1 = { (float)(aP1Color).mRed / 255.0f, (float)(aP1Color).mGreen / 255.0f, (float)(aP1Color).mBlue / 255.0f, (float)(aP1Color).mAlpha / 255.0f };
-		XMFLOAT4 aColor2 = { (float)(aP2Color).mRed / 255.0f, (float)(aP2Color).mGreen / 255.0f, (float)(aP2Color).mBlue / 255.0f, (float)(aP2Color).mAlpha / 255.0f };
-		XMFLOAT4 aColor3 = { (float)(aP3Color).mRed / 255.0f, (float)(aP3Color).mGreen / 255.0f, (float)(aP3Color).mBlue / 255.0f, (float)(aP3Color).mAlpha / 255.0f };
-
-		//Like the "documentation" wants
-		if (p1.color == 0)
-			aColor1 = { 1, 1, 1, 1 };
-		if (p2.color == 0)
-			aColor2 = { 1, 1, 1, 1 };
-		if (p3.color == 0)
-			aColor3 = { 1, 1, 1, 1 };
-
-		DX_GEN_COLOR(theColor)
-		DirectX::XMVECTOR aBaseColor = DirectX::XMLoadFloat4(&aColor);
-		XMFLOAT4 anOutColor1, anOutColor2, anOutColor3;
-		DirectX::XMStoreFloat4(&anOutColor1, DirectX::XMVectorMultiply(aBaseColor, DirectX::XMLoadFloat4(&aColor1)));
-		DirectX::XMStoreFloat4(&anOutColor2, DirectX::XMVectorMultiply(aBaseColor, DirectX::XMLoadFloat4(&aColor2)));
-		DirectX::XMStoreFloat4(&anOutColor3, DirectX::XMVectorMultiply(aBaseColor, DirectX::XMLoadFloat4(&aColor3)));
-
-		aCmd.mVertices.push_back({
-		    { p1.x, p1.y },
-		    { p1.u, p1.v },
-		    anOutColor1
-        });
-		aCmd.mVertices.push_back({
-		    { p2.x, p2.y },
-		    { p2.u, p2.v },
-		    anOutColor2
-        });
-		aCmd.mVertices.push_back({
-		    { p3.x, p3.y },
-		    { p3.u, p3.v },
-		    anOutColor3
-        });
-		AddCommand(aCmd); //TODO: eh, too lazy rn to make this into 1 large command, after i finish the renderer maybe
+		DrawTriangle(v0, v1, v2, theColor, theDrawMode);
 	}
 }
 
@@ -1815,7 +1810,7 @@ void DirectXRenderer::BltRawTexture(void *theTexture,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = mApp->mScreenFiltering ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theDestRect.mX, theDestRect.mY, theDestRect.mWidth, theDestRect.mHeight)
 	DX_GEN_UVS(theSrcRect.mX, theSrcRect.mY, theSrcRect.mWidth, theSrcRect.mHeight, theTexWidth, theTexHeight)

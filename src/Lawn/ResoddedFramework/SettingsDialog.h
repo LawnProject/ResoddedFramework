@@ -40,6 +40,7 @@ class SettingsDialog : public LawnDialog, public Sexy::CheckboxListener, public 
 	Sexy::Checkbox *mFullscreenCheckbox;
 	Sexy::Checkbox *mVSyncCheckbox;
 	Sexy::Checkbox *mHighQualityCheckbox;
+	Sexy::Checkbox *mHighResolutionCheckbox;
 	Sexy::ListWidget *mFilterList;
 	Sexy::ListWidget *mRendererList;
 	Sexy::ListWidget *mSizesList;

@@ -62,6 +62,7 @@ SettingsDialog::SettingsDialog(LawnApp *theApp)
 	mVSyncCheckbox = MakeNewCheckbox(SettingsDialog::SETTINGS_VSYNC, this, theApp->mWaitForVSync);
 
 	mHighQualityCheckbox = MakeNewCheckbox(SettingsDialog::SETTINGS_HIGHQUALITY, this, theApp->mIs3D);
+	mHighResolutionCheckbox = MakeNewCheckbox(SettingsDialog::SETTINGS_HIGHQUALITY, this, theApp->mRenderHighResolution);
 
 	mSaveFileButton = MakeButton(SETTINGS_OPEN_SAVE_FOLDER, this, "[SETTINGS_OPEN_USERDATA_FOLDER]");
 
@@ -119,6 +120,7 @@ SettingsDialog::~SettingsDialog()
 	delete mSaveFileButton;
 	delete mVSyncCheckbox;
 	delete mFullscreenCheckbox;
+	delete mHighResolutionCheckbox;
 	delete mHighQualityCheckbox;
 	delete mRendererList;
 	delete mSizesList;
@@ -182,6 +184,17 @@ void SettingsDialog::Draw(Graphics *g)
 	        (mOptionsSlider->mAllowedMouseZone.mY + mOptionsSlider->mAllowedMouseZone.mHeight);
 
 	TodDrawString(g, "[SETTINGS_HIGHQUALITY]", mHighQualityCheckbox->mX + 20, aY + 30, Sexy::FONT_BRIANNETOD12,
+	              Color::White, DrawStringJustification::DS_ALIGN_LEFT);
+	aY += 50;
+
+	mHighResolutionCheckbox->Resize(40, aY - aScrollOffset + GetTop(), 46, 45);
+
+	mHighResolutionCheckbox->mDisabled =
+	    (mHighResolutionCheckbox->mY + mY + mHighResolutionCheckbox->mHeight) < mOptionsSlider->mAllowedMouseZone.mY ||
+	    (mHighResolutionCheckbox->mY + mY) >
+	        (mOptionsSlider->mAllowedMouseZone.mY + mOptionsSlider->mAllowedMouseZone.mHeight);
+
+	TodDrawString(g, "[SETTINGS_HIGHRESOLUTION]", mHighResolutionCheckbox->mX + 20, aY + 30, Sexy::FONT_BRIANNETOD12,
 	              Color::White, DrawStringJustification::DS_ALIGN_LEFT);
 
 	aY += 85;
@@ -264,6 +277,7 @@ void SettingsDialog::AddedToManager(WidgetManager *theWidgetManager)
 	AddWidget(mFullscreenCheckbox);
 	AddWidget(mSaveFileButton);
 	AddWidget(mHighQualityCheckbox);
+	AddWidget(mHighResolutionCheckbox);
 	AddWidget(mRendererList);
 	AddWidget(mSizesList);
 	AddWidget(mFilterList);
@@ -278,6 +292,7 @@ void SettingsDialog::RemovedFromManager(WidgetManager *theWidgetManager)
 	RemoveWidget(mFullscreenCheckbox);
 	RemoveWidget(mSaveFileButton);
 	RemoveWidget(mHighQualityCheckbox);
+	RemoveWidget(mHighResolutionCheckbox);
 	RemoveWidget(mRendererList);
 	RemoveWidget(mSizesList);
 	RemoveWidget(mFilterList);
@@ -417,6 +432,11 @@ void SettingsDialog::ApplySettings()
 	mApp->mRenderer->UpdateVSync(); // just for OpenGL. DirectX has the VSync in the SwapChain->Present() function
 	mApp->SwitchScreenMode(!mFullscreenCheckbox->IsChecked(), true, false);
 	mApp->mIs3D = mHighQualityCheckbox->IsChecked();
+	if (mApp->mRenderHighResolution != mHighResolutionCheckbox->IsChecked())
+	{
+		mApp->mRenderHighResolution = mHighResolutionCheckbox->IsChecked();
+		mApp->mRenderer->Resize();
+	}
 }
 
 void SettingsDialog::CheckboxChecked(int theId, bool checked)

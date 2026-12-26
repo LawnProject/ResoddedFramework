@@ -55,7 +55,7 @@ struct DXDrawCommand
 	bool mHasClipRect = false;
 	Rect mClipRect;
 	TextureUVWrapMode mUVWrapMode = UV_CLAMP;
-	int mFilterMode = 0; //Eh, maybe look into adding anisotropic into opengl, then make an enum
+	OutputFilteringMode mFilterMode = MODE_NEAREST;
 	DirectXShader *mShader;
 };
 

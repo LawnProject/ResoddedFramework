@@ -19,6 +19,9 @@ Fullscreen
 [SETTINGS_HIGHQUALITY]
 High Quality
 
+[SETTINGS_HIGHRESOLUTION]
+High Resolution
+
 [SETTINGS_RENDERER_BACKEND]
 Renderer Backend
 

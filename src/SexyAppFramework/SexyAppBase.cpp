@@ -269,6 +269,7 @@ SexyAppBase::SexyAppBase()
 	mNoSoundNeeded = false;
 	mWantFMod = false;
 
+	mRenderHighResolution = false;
 	mDesiredBackend = RenderingBackend::BACKEND_NONE;
 	mSyncRefreshRate = 100;
 	mVSyncUpdates = false;
@@ -1549,6 +1550,7 @@ void SexyAppBase::WriteToRegistry()
 	RegistryWriteInteger("CustomCursors", mCustomCursorsEnabled ? 1 : 0);
 	RegistryWriteInteger("InProgress", 0);
 	RegistryWriteBoolean("WaitForVSync", mWaitForVSync);
+	RegistryWriteBoolean("HighResolution", mRenderHighResolution);
 	RegistryWriteInteger("ScreenFiltering", (int)mScreenFiltering);
 	RegistryWriteBoolean("Is3D", mIs3D);
 	RegistryWriteInteger("DesiredBackend", mDesiredBackend);
@@ -1861,6 +1863,7 @@ void SexyAppBase::ReadFromRegistry()
 		EnableCustomCursors(anInt != 0);
 
 	RegistryReadBoolean("WaitForVSync", &mWaitForVSync);
+	RegistryReadBoolean("HighResolution", &mRenderHighResolution);
 	int aScreenFiltering = (int)MODE_LINEAR;
 
 	RegistryReadInteger("ScreenFiltering", &aScreenFiltering);

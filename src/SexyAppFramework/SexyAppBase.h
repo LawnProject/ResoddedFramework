@@ -246,6 +246,7 @@ class SexyAppBase : public ButtonListener, public DialogListener
 	FT_Library mFreeTypeLib;
 	Renderer *mRenderer;
 	RenderingBackend mDesiredBackend;
+	bool mRenderHighResolution;
 #if SEXY_USE_IMGUI
 	ImGuiManager *mImGuiManager;
 #endif

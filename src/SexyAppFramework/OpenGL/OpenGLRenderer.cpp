@@ -323,74 +323,6 @@ bool OpenGLRenderer::InitBuffers()
 	return true;
 }
 
-void doScissorFromTL(int x, int y, int w, int h, int screenHeight)
-{
-	glScissor(x, screenHeight - h - y, w, h);
-}
-
-bool OpenGLRenderer::Flush()
-{
-	if (mCommandBuffer.empty())
-	{
-		return !gRenderingPreDrawError;
-	}
-
-	GLShader *theShader = (GLShader *)mDefaultShader;
-	glUseProgram(theShader->GetID());
-	SexyMatrix4 aMat;
-	memcpy(aMat.m, glm::value_ptr(mProjection), sizeof(aMat.m)); // to not create extra overrides
-	theShader->SetValue("uProjection", aMat);
-	for (const auto &cmd : mCommandBuffer)
-	{
-		if (cmd.mVertices.size() > MAX_VERTICES)
-			continue; // Add a warning
-
-		ApplyBlendMode(cmd.mBlendMode);
-
-		GLuint aSamplerId = cmd.mUVWrapMode == UV_WRAP ? mSamplers[cmd.mFilterMode].mWrap : mSamplers[cmd.mFilterMode].mClamp;
-		glBindSampler(0, aSamplerId);
-		if (cmd.mHasClipRect)
-		{
-			glEnable(GL_SCISSOR_TEST);
-			doScissorFromTL(cmd.mClipRect.mX, cmd.mClipRect.mY, cmd.mClipRect.mWidth, cmd.mClipRect.mHeight, mHeight);
-		}
-		else
-			glDisable(GL_SCISSOR_TEST);
-		if (cmd.mShader && theShader != cmd.mShader)
-		{
-			theShader = cmd.mShader;
-			glUseProgram(theShader->GetID());
-			theShader->SetValue("uProjection", aMat);
-		}
-
-		theShader->SetValue("uUseTexture", (cmd.mTextureID != 0));
-		theShader->SetValue("uBlendMode", cmd.mBlendMode - 1);
-
-		theShader->ApplyValues();
-		int aSlot = 1;
-		for (auto value : theShader->mValues)
-		{
-			if (std::holds_alternative<Image *>(value.second))
-			{
-				GPUImage* anInternalImage = (GPUImage *) std::get<Image *>(value.second);
-				GLuint aTexId = *(GLuint *)(anInternalImage->GetSurface());
-				glActiveTexture(GL_TEXTURE0 + aSlot);
-				glBindTexture(GL_TEXTURE_2D, aTexId);
-				glBindSampler(aSlot, aSamplerId);
-				glUniform1i(theShader->GetUniformLocation(value.first), aSlot);
-				aSlot++;
-			}
-		}
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D, cmd.mTextureID);
-		glBufferSubData(GL_ARRAY_BUFFER, 0, cmd.mVertices.size() * sizeof(GLVertex), cmd.mVertices.data());
-		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, cmd.mIndices.size() * sizeof(uint32_t), cmd.mIndices.data());
-		glDrawElements(cmd.mPrimitiveType, cmd.mIndices.size(), GL_UNSIGNED_INT, nullptr);
-	}
-	mCommandBuffer.clear();
-	return !gRenderingPreDrawError;
-}
-
 Shader *OpenGLRenderer::CreateShader()
 {
 	return new GLShader(this);
@@ -703,12 +635,102 @@ void OpenGLRenderer::AddCommand(const GLDrawCommand &theCommand)
 
 void OpenGLRenderer::Prepare()
 {
-	glViewport(0, 0, mWidth, mHeight);
-	glScissor(0, 0, mWidth, mHeight);
-	glBindFramebuffer(GL_FRAMEBUFFER, mFBO);
+	if (mApp->mRenderHighResolution)
+	{
+		glViewport(mPresentationRect.mX, mPresentationRect.mY, mPresentationRect.mWidth, mPresentationRect.mHeight);
+		glScissor(mPresentationRect.mX, mPresentationRect.mY, mPresentationRect.mWidth, mPresentationRect.mHeight);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+	else
+	{
+		glViewport(0, 0, mWidth, mHeight);
+		glScissor(0, 0, mWidth, mHeight);
+		glBindFramebuffer(GL_FRAMEBUFFER, mFBO);
+	}
+
 	glBindVertexArray(mVAO);
 	glBindBuffer(GL_ARRAY_BUFFER, mVBO);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mEBO);
+}
+
+void doScissorFromTL(int x, int y, int w, int h, int screenHeight)
+{
+	glScissor(x, screenHeight - h - y, w, h);
+}
+
+bool OpenGLRenderer::Flush()
+{
+	if (mCommandBuffer.empty())
+	{
+		return !gRenderingPreDrawError;
+	}
+
+	GLShader *theShader = (GLShader *)mDefaultShader;
+	glUseProgram(theShader->GetID());
+	SexyMatrix4 aMat;
+	memcpy(aMat.m, glm::value_ptr(mProjection), sizeof(aMat.m)); // to not create extra overrides
+	theShader->SetValue("uProjection", aMat);
+	for (const auto &cmd : mCommandBuffer)
+	{
+		if (cmd.mVertices.size() > MAX_VERTICES)
+			continue; // Add a warning
+
+		ApplyBlendMode(cmd.mBlendMode);
+
+		GLuint aSamplerId = cmd.mUVWrapMode == UV_WRAP ? mSamplers[cmd.mFilterMode].mWrap : mSamplers[cmd.mFilterMode].mClamp;
+		glBindSampler(0, aSamplerId);
+		if (cmd.mHasClipRect)
+		{
+			glEnable(GL_SCISSOR_TEST);
+			if (mApp->mRenderHighResolution)
+			{
+				float scaleX = (float)mPresentationRect.mWidth / mWidth;
+				float scaleY = (float)mPresentationRect.mHeight / mHeight;
+
+				int sX = (int)(cmd.mClipRect.mX * scaleX);
+				int sY = (int)(cmd.mClipRect.mY * scaleY);
+				int sW = (int)(cmd.mClipRect.mWidth * scaleX);
+				int sH = (int)(cmd.mClipRect.mHeight * scaleY);
+				doScissorFromTL(mPresentationRect.mX + sX, mPresentationRect.mY + sY, sW, sH, mPresentationRect.mHeight);
+			}
+			else
+				doScissorFromTL(cmd.mClipRect.mX, cmd.mClipRect.mY, cmd.mClipRect.mWidth, cmd.mClipRect.mHeight, mHeight);
+		}
+		else
+			glDisable(GL_SCISSOR_TEST);
+		if (cmd.mShader && theShader != cmd.mShader)
+		{
+			theShader = cmd.mShader;
+			glUseProgram(theShader->GetID());
+			theShader->SetValue("uProjection", aMat);
+		}
+
+		theShader->SetValue("uUseTexture", (cmd.mTextureID != 0));
+		theShader->SetValue("uBlendMode", cmd.mBlendMode - 1);
+
+		theShader->ApplyValues();
+		int aSlot = 1;
+		for (auto value : theShader->mValues)
+		{
+			if (std::holds_alternative<Image *>(value.second))
+			{
+				GPUImage *anInternalImage = (GPUImage *)std::get<Image *>(value.second);
+				GLuint aTexId = *(GLuint *)(anInternalImage->GetSurface());
+				glActiveTexture(GL_TEXTURE0 + aSlot);
+				glBindTexture(GL_TEXTURE_2D, aTexId);
+				glBindSampler(aSlot, aSamplerId);
+				glUniform1i(theShader->GetUniformLocation(value.first), aSlot);
+				aSlot++;
+			}
+		}
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, cmd.mTextureID);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, cmd.mVertices.size() * sizeof(GLVertex), cmd.mVertices.data());
+		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, cmd.mIndices.size() * sizeof(uint32_t), cmd.mIndices.data());
+		glDrawElements(cmd.mPrimitiveType, cmd.mIndices.size(), GL_UNSIGNED_INT, nullptr);
+	}
+	mCommandBuffer.clear();
+	return !gRenderingPreDrawError;
 }
 
 void OpenGLRenderer::End()
@@ -720,9 +742,13 @@ void OpenGLRenderer::End()
 	glDisable(GL_BLEND);
 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
 
-	glBlitFramebuffer(0, 0, mWidth, mHeight, mPresentationRect.mX, mPresentationRect.mY,
-	                  mPresentationRect.mX + mPresentationRect.mWidth,
-	                  mPresentationRect.mY + mPresentationRect.mHeight, GL_COLOR_BUFFER_BIT, mApp->mScreenFiltering == MODE_LINEAR ? GL_LINEAR : GL_NEAREST);
+	if (!mApp->mRenderHighResolution)
+	{
+		glBlitFramebuffer(0, 0, mWidth, mHeight, mPresentationRect.mX, mPresentationRect.mY,
+		                  mPresentationRect.mX + mPresentationRect.mWidth,
+		                  mPresentationRect.mY + mPresentationRect.mHeight, GL_COLOR_BUFFER_BIT, mApp->mScreenFiltering == MODE_LINEAR ? GL_LINEAR : GL_NEAREST);
+	}
+
 
 #if SEXY_USE_IMGUI
 	mApp->mImGuiManager->Flush();
@@ -804,6 +830,7 @@ void OpenGLRenderer::BltClipF(Image *theImage,
 	aCmd.mPrimitiveType = GL_TRIANGLES;
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
+	aCmd.mFilterMode = mApp->mScreenFiltering ? GL_LINEAR : GL_NEAREST;
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
@@ -912,6 +939,7 @@ void OpenGLRenderer::StretchBlt(Image *theImage,
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	aCmd.mFilterMode = fastStretch ? GL_LINEAR : GL_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	glm::vec2 p0 = { theDestRect.mX, theDestRect.mY };
@@ -975,6 +1003,7 @@ void OpenGLRenderer::BltRotated(Image *theImage,
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
+	aCmd.mFilterMode = mApp->mScreenFiltering ? GL_LINEAR : GL_NEAREST;
 
 	glm::vec2 p0 = { theX, theY };
 	glm::vec2 p1 = { theX + theSrcRect.mWidth, theY };
@@ -1088,6 +1117,7 @@ void OpenGLRenderer::DrawLine(
 	aCmd.mPrimitiveType = GL_LINES;
 	aCmd.mTextureID = 0;
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
+	aCmd.mFilterMode = mApp->mScreenFiltering ? GL_LINEAR : GL_NEAREST;
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	glm::vec4 color =
 	    glm::vec4(theColor.mRed / 255.0f, theColor.mGreen / 255.0f, theColor.mBlue / 255.0f, theColor.mAlpha / 255.0f);
@@ -1115,6 +1145,7 @@ void OpenGLRenderer::FillRect(const Rect &theRect, const Color &theColor, int th
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
+	aCmd.mFilterMode = mApp->mScreenFiltering ? GL_LINEAR : GL_NEAREST;
 
 	glm::vec2 p0 = { theRect.mX, theRect.mY };
 	glm::vec2 p1 = { theRect.mX + theRect.mWidth, theRect.mY };
@@ -1221,6 +1252,7 @@ void OpenGLRenderer::DrawTriangleTex(const TriVertex &p1,
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
+	aCmd.mFilterMode = blend ? GL_LINEAR : GL_NEAREST;
 
 	glm::vec2 vert0 = { p1.x, p1.y };
 	glm::vec2 vert1 = { p2.x, p2.y };
@@ -1294,6 +1326,7 @@ void OpenGLRenderer::DrawTrianglesTex(const TriVertex theVertices[][3],
 	aCmd.mPrimitiveType = GL_TRIANGLES;
 	aCmd.mBlendMode = ChooseBlendMode(theDrawMode);
 	aCmd.mShader = (GLShader *)GetCurrentShader();
+	aCmd.mFilterMode = blend ? GL_LINEAR : GL_NEAREST;
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	int anIndex = 0;
 
@@ -1406,6 +1439,7 @@ void OpenGLRenderer::BltRawTexture(void *theTexture,
 	aCmd.mShader = (GLShader *)GetCurrentShader();
 	aCmd.mUVWrapMode = mCurrentUVWrapMode;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
+	aCmd.mFilterMode = mApp->mScreenFiltering ? GL_LINEAR : GL_NEAREST;
 
 	glm::vec2 p0 = { theDestRect.mX, theDestRect.mY };
 	glm::vec2 p1 = { theDestRect.mX + theDestRect.mWidth, theDestRect.mY };

@@ -288,7 +288,7 @@ void DirectXImage::RenderToDXTarget(const DXDrawCommand &command)
 		mDXRenderer->mDeviceContext->PSSetShaderResources(1, command.mShader->mNumShaderViews, command.mShader->mShaderResourceViews); // Slot 1...command.mShader->mNumShaderViews
 	}
 
-	std::fill(mDXRenderer->mSamplerArray, mDXRenderer->mSamplerArray + command.mShader->mNumShaderViews + 1, command.mFilterMode == 0 ? mDXRenderer->mSamplers[command.mUVWrapMode].mLinearSampler : mDXRenderer->mSamplers[command.mUVWrapMode].mPointSampler);
+	std::fill(mDXRenderer->mSamplerArray, mDXRenderer->mSamplerArray + command.mShader->mNumShaderViews + 1, command.mFilterMode == OutputFilteringMode::MODE_LINEAR ? mDXRenderer->mSamplers[command.mUVWrapMode].mLinearSampler : mDXRenderer->mSamplers[command.mUVWrapMode].mPointSampler);
 	mDXRenderer->mDeviceContext->PSSetSamplers(0, command.mShader->mNumShaderViews + 1, mDXRenderer->mSamplerArray);
 
 	UINT stride = sizeof(DXVertex), offset = 0;
@@ -358,7 +358,7 @@ void DirectXImage::ImplBlt(
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	DX_GEN_UVS(theSrcRect.mX, theSrcRect.mY, theSrcRect.mWidth, theSrcRect.mHeight, theImage->mWidth, theImage->mHeight)
@@ -391,7 +391,7 @@ void DirectXImage::ImplBltF(Image *theImage,
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	DX_GEN_UVS(theSrcRect.mX, theSrcRect.mY, theSrcRect.mWidth, theSrcRect.mHeight, theImage->mWidth, theImage->mHeight)
@@ -427,7 +427,7 @@ void DirectXImage::ImplBltRotated(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	XMFLOAT2 aPivot = { theRotCenterX + theX, theRotCenterY + theY };
@@ -467,7 +467,7 @@ void DirectXImage::ImplStretchBlt(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = fastStretch ? 1 : 0;
+	aCmd.mFilterMode = fastStretch ? OutputFilteringMode::MODE_NEAREST : OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theDestRect.mX, theDestRect.mY, theDestRect.mWidth, theDestRect.mHeight)
 	float u0 = (float)(theSrcRect.mX) / (float)(theImage->mWidth);
@@ -509,7 +509,7 @@ void DirectXImage::ImplBltMatrix(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = blend ? 0 : 1;
+	aCmd.mFilterMode = blend ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 
 	float aWidth = static_cast<float>(theSrcRect.mWidth);
@@ -558,7 +558,7 @@ void DirectXImage::ImplBltTrianglesTex(Image *theTexture,
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = blend ? 0 : 1;
+	aCmd.mFilterMode = blend ? OutputFilteringMode::MODE_LINEAR : OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2 };
 	int anIndex = 0;
 
@@ -613,7 +613,7 @@ void DirectXImage::ImplBltMirror(
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theX, theY, theSrcRect.mWidth, theSrcRect.mHeight)
 	float u0 = (float)(theSrcRect.mX) / (float)(theImage->mWidth);
@@ -655,7 +655,7 @@ void DirectXImage::ImplStretchBltMirror(Image *theImage,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = fastStretch ? 1 : 0;
+	aCmd.mFilterMode = fastStretch ? OutputFilteringMode::MODE_NEAREST : OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theDestRectOrig.mX, theDestRectOrig.mY, theDestRectOrig.mWidth, theDestRectOrig.mHeight)
 	float u0 = (float)(theSrcRect.mX) / (float)(theImage->mWidth);
@@ -693,7 +693,7 @@ void DirectXImage::ImplBltRawTexture(void *theTexture,
 	aCmd.mHasClipRect = true;
 	aCmd.mClipRect = theClipRect;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = fastStretch ? OutputFilteringMode::MODE_NEAREST : OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theDestRect.mX, theDestRect.mY, theDestRect.mWidth, theDestRect.mHeight)
 	DX_GEN_UVS(theSrcRect.mX, theSrcRect.mY, theSrcRect.mWidth, theSrcRect.mHeight, theTexWidth, theTexHeight)
@@ -715,7 +715,8 @@ void DirectXImage::ImplDrawLine(
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 1;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_NEAREST;
+
 	aCmd.mIndices = { 0, 1 };
 	XMFLOAT2 p0 = { (float)theStartX, (float)theStartY };
 	XMFLOAT2 p1 = { (float)theEndX, (float)theEndY };
@@ -741,7 +742,7 @@ void DirectXImage::ImplDrawLineAA(
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 0;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_LINEAR;
 	aCmd.mIndices = { 0, 1 };
 	XMFLOAT2 p0 = { (float)theStartX, (float)theStartY };
 	XMFLOAT2 p1 = { (float)theEndX, (float)theEndY };
@@ -766,7 +767,7 @@ void DirectXImage::ImplFillRect(const Rect &theRect, const Color &theColor, int 
 	aCmd.mUVWrapMode = mDXRenderer->mCurrentUVWrapMode;
 	aCmd.mHasClipRect = false;
 	aCmd.mShader = (DirectXShader *)mDXRenderer->GetCurrentShader();
-	aCmd.mFilterMode = 1;
+	aCmd.mFilterMode = OutputFilteringMode::MODE_NEAREST;
 	aCmd.mIndices = { 0, 1, 2, 2, 3, 0 };
 	DX_GEN_POINTS(theRect.mX, theRect.mY, theRect.mWidth, theRect.mHeight)
 	DX_GEN_UVS(0, 0, theRect.mWidth, theRect.mHeight, theRect.mWidth, theRect.mHeight)
