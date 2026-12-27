@@ -19,17 +19,17 @@ Note: This isn't a tutorial on how to use CMake, please learn how to use it with
 1. Open the root folder containing **CMakeLists.txt**
 2. Wait for the cache to build
 3. Compile
-4. Start modding
+4. Add the assets from the Game of the Year Edition
+5. Start modding
 
 ### Are there any tutorials?
 Yes, and no.
-I have created [1 official tutorial](https://youtu.be/A3-GchLlZAo?si=drt-aSQOttT8x54W), about setting up ResoddedFramework. I however plan to make more.
+I have created [a tutorial playlist](https://youtube.com/playlist?list=PLKkiyzxWCb-U&si=D2qSyJg7Y2FLV9zp), about setting up and using ResoddedFramework.
+It's pretty bare-bones, with the first tutorial being outdated. However, soon enough i will make a couple more that go in depth in using the framework to it's fullest
 
 ## What do i do now?
 
 Go wild, the source code is organized. That means you can easily extend or even implement new content.
-
-### THIS GUIDE WILL BE REWORKED AS PART OF 1.1 ALONG WITH IN-SOURCE CODE DOCUMENTATION
 
 # Roadmap
 
@@ -39,12 +39,12 @@ Go wild, the source code is organized. That means you can easily extend or even 
 - JSON Settings, replacing the registry - 100%
 - Documentation - 100%
 
-
 - Window Resizing - 100%
 - Advanced Options - 100%
 - UTF-8 Support - 100%
 
 - MP3/OGG/FLAC Lawn Music - 100%
+
 ### Low Priority
 - Multi-platform support - 15%
 - Separate mod resources (.pak + folders) - 100%
