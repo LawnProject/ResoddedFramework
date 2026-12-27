@@ -96,7 +96,6 @@ Renderer::Renderer(SexyAppBase *theApp) : mApp(theApp)
 
 Renderer::~Renderer()
 {
-	Cleanup();
 }
 
 void Renderer::Cleanup()
@@ -183,9 +182,13 @@ TextureData::TextureData()
 	mHeight = 0;
 	mBitsChangedCount = 0;
 	mTexMemSize = 0;
+	mImageFlags = 0;
 }
 
 TextureData::~TextureData()
 {
-	ReleaseTextures();
+	mTexMemSize = 0;
+	mWidth = 0;
+	mHeight = 0;
+	mImageFlags = 0;
 }

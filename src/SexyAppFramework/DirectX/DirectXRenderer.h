@@ -31,6 +31,7 @@ class DirectXTextureData : public TextureData
 	ID3D11ShaderResourceView *mTextureView;
 	bool mIsTarget;
 	DirectXTextureData(ID3D11Device *theDevice, ID3D11DeviceContext* theContext);
+	~DirectXTextureData();
 
 	virtual void ReleaseTextures();
 
@@ -99,9 +100,6 @@ class DirectXRenderer : public Renderer
 	ID3D11SamplerState *mSamplerArray[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT];
 
 	std::vector<DXDrawCommand> mCommandBuffer;
-
-	static int gDirectXTextureCount;
-	static uint64_t gDirectUsedMemoryCount;
 
   public:
 	DirectXRenderer(SexyAppBase *theApp);

@@ -77,6 +77,7 @@ class OpenGLTextureData : public TextureData
 	GLuint GetTextureID();
 
 	OpenGLTextureData();
+	~OpenGLTextureData();
 
 	virtual void ReleaseTextures();
 

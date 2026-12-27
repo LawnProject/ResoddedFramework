@@ -18,15 +18,18 @@
 
 using namespace Sexy;
 
-int DirectXRenderer::gDirectXTextureCount = 0;
-uint64_t DirectXRenderer::gDirectUsedMemoryCount = 0;
-
 DirectXTextureData::DirectXTextureData(ID3D11Device *theDevice, ID3D11DeviceContext *theContext)
 {
 	mDevice = theDevice;
 	mDeviceContext = theContext;
 	mTexture = nullptr;
 	mTextureView = nullptr;
+	mIsTarget = false;
+}
+
+DirectXTextureData::~DirectXTextureData()
+{
+	ReleaseTextures();
 }
 
 void DirectXTextureData::ReleaseTextures()
@@ -163,6 +166,7 @@ DirectXRenderer::DirectXRenderer(SexyAppBase *theApp) : Renderer(theApp)
 
 DirectXRenderer::~DirectXRenderer()
 {
+	Cleanup();
 }
 
 Shader *DirectXRenderer::CreateShader()
@@ -235,17 +239,12 @@ void DirectXRenderer::Cleanup()
 	{
 		MemoryImage *anImage = *anItr;
 
-
 		DirectXImage *anNativeImage = dynamic_cast<DirectXImage *>(anImage);
 		if (anNativeImage != nullptr)
 			anNativeImage->DeleteSurface();
 		DirectXTextureData *aTexData = (DirectXTextureData *)anImage->mGPUData;
 		if (aTexData)
 		{
-			if (aTexData->mTexture)
-				aTexData->mTexture->Release();
-			if (aTexData->mTextureView)
-				aTexData->mTextureView->Release();
 			delete aTexData;
 			anImage->mGPUData = nullptr;
 		}

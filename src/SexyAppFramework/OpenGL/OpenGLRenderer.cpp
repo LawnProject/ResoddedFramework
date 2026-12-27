@@ -33,6 +33,7 @@ OpenGLRenderer::OpenGLRenderer(SexyAppBase *theApp) : Renderer(theApp)
 
 OpenGLRenderer::~OpenGLRenderer()
 {
+	Cleanup();
 }
 
 bool OpenGLRenderer::Init()
@@ -502,11 +503,13 @@ OpenGLTextureData::OpenGLTextureData()
 	mSourceIsFBO = false;
 }
 
+OpenGLTextureData::~OpenGLTextureData()
+{
+	ReleaseTextures();
+}
+
 void OpenGLTextureData::ReleaseTextures()
 {
-	mTexMemSize = 0;
-	mWidth = 0;
-	mHeight = 0;
 	if (mSourceIsFBO) //releasing is handled by the source
 		return;
 	if (mTexID != 0)

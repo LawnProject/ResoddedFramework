@@ -14,6 +14,7 @@ namespace Sexy
 const uint32_t MEMORYCHECK_ID = 0x4BEEFADE;
 
 class Renderer;
+class TextureData;
 class SexyAppBase;
 
 class MemoryImage : public Image
@@ -21,7 +22,7 @@ class MemoryImage : public Image
   public:
 	uint32_t *mBits;
 	int mBitsChangedCount;
-	void *mGPUData;
+	TextureData *mGPUData;
 	uint32_t mGPUFlags; // see D3DInterface.h for possible values
 
 	uint32_t *mColorTable;

@@ -1,14 +1,14 @@
 # CMakeLists.txt
 cmake_minimum_required(VERSION 3.28 FATAL_ERROR)
+
+#todo for 1.3 - support for other compilers...
+
 project(ResoddedFramework LANGUAGES C CXX)
 
-# Enable Hot Reload for MSVC compilers if supported.
-if(MSVC AND WIN32 AND NOT MSVC_VERSION VERSION_LESS 142)
-    add_link_options($<$<CONFIG:Debug>:/INCREMENTAL>)
-    add_compile_options($<$<CONFIG:Debug>:/ZI>)
-endif()
-
 if(MSVC)
+    # hot reload!!!
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug>:EditAndContinue>")
+
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>") # a stupid fix
 
     # Prevent PDB access conflicts when multiple CL.EXE instances compile in parallel.
