@@ -1,5 +1,9 @@
 #pragma once
 
+#if !defined(SEXY_USE_OPENGL) && !defined(SEXY_USE_DIRECTX)
+#error No rendering backend available.
+#endif
+
 #include "GPUImage.h"
 #include "Shader.h"
 #include "SexyMatrix.h"

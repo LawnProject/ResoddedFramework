@@ -4103,6 +4103,7 @@ void SexyAppBase::MakeWindow()
 		}
 
 		printf("[SexyAppFramework] - Initialized Renderer Backend - %s\n", mRenderer->getBackendType().c_str());
+		mDesiredBackend = mRenderer->mBackend;
 	}
 
 	int aResult = InitRenderer();

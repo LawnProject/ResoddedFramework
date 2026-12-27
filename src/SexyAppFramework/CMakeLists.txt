@@ -1,6 +1,8 @@
 # CmakeLists.txt
 project(SexyAppFramework)
 
+option(SEXY_USE_DIRECTX "Enable the DirectX Renderer" ON)
+option(SEXY_USE_OPENGL "Enable the OpenGL Renderer" ON)
 option(SEXY_USE_IMGUI "Enable ImGui" ON)
 option(SEXY_USE_CONTROLLER "Enable the use of a controller" ON)
 option(SEXY_CRASH_HANDLER "Enable the use of the crash handler" ON)
@@ -78,7 +80,9 @@ if(WIN32)
         swresample.lib
         swscale.lib
     )
-    target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_DIRECTX)
+    if (SEXY_USE_DIRECTX)
+        target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_DIRECTX)
+    endif()
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(PkgConfig REQUIRED)
@@ -126,11 +130,13 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
 
     # SAF specific
     USE_OGG_LIB
-    SEXY_USE_OPENGL
 )
 
-if(WIN32) #add more checks here when we add renderers to include gslang and spirv to convert shaders
+if (SEXY_USE_OPENGL)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC SEXY_USE_OPENGL)
+endif()
 
+if(WIN32 AND SEXY_USE_DIRECTX) #add more checks here when we add renderers to include gslang and spirv to convert shaders
     find_package(unofficial-shaderc CONFIG REQUIRED)
     find_package(spirv_cross_core CONFIG REQUIRED)
     find_package(spirv_cross_glsl CONFIG REQUIRED)
