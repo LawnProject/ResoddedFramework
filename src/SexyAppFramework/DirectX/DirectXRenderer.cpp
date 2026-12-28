@@ -785,7 +785,7 @@ bool DirectXRenderer::Flush()
 				int sY = (int)(command.mClipRect.mY * scaleY);
 				int sW = (int)(command.mClipRect.mWidth * scaleX);
 				int sH = (int)(command.mClipRect.mHeight * scaleY);
-				D3D11_RECT aNativeRect = { mPresentationRect.mX + sX, mPresentationRect.mY + sY, mPresentationRect.mX + sX + sW, mPresentationRect.mX + sY + sH };
+				D3D11_RECT aNativeRect = { mPresentationRect.mX + sX, mPresentationRect.mY + sY, mPresentationRect.mX + sX + sW, mPresentationRect.mY + sY + sH };
 				mDeviceContext->RSSetScissorRects(1, &aNativeRect);
 			}
 			else
