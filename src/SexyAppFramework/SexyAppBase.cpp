@@ -167,7 +167,7 @@ SexyAppBase::SexyAppBase()
 
 	mNoDefer = false;
 	mFullScreenPageFlip = true; // should we page flip in fullscreen?
-	mTimeLoaded = SDL_GetTicks();
+	mTimeLoaded = GetTicks();
 	mSEHOccured = false;
 	mProdName = "Product";
 	mTitle = "SexyApp";
@@ -227,8 +227,8 @@ SexyAppBase::SexyAppBase()
 	mCursorThreadRunning = false;
 	mNumLoadingThreadTasks = 0;
 	mCompletedLoadingThreadTasks = 0;
-	mLastDrawTick = timeGetTime();
-	mNextDrawTick = timeGetTime();
+	mLastDrawTick = GetTicks();
+	mNextDrawTick = GetTicks();
 	mSysCursor = true;
 	mForceFullscreen = false;
 	mForceWindowed = false;
@@ -257,7 +257,7 @@ SexyAppBase::SexyAppBase()
 	mMuteOnLostFocus = true;
 	mCurHandleNum = 0;
 	mFPSTime = 0;
-	mFPSStartTick = SDL_GetTicks();
+	mFPSStartTick = GetTicks();
 	mFPSFlipCount = 0;
 	mFPSCount = 0;
 	mFPSDirtyCount = 0;
@@ -536,7 +536,7 @@ static BOOL CALLBACK ChangeDisplayWindowEnumProc(HWND hwnd, LPARAM lParam)
 
 void SexyAppBase::ClearUpdateBacklog(bool relaxForASecond)
 {
-	mLastTimeCheck = timeGetTime();
+	mLastTimeCheck = GetTicks();
 	mUpdateFTimeAcc = 0.0;
 
 	if (relaxForASecond)
@@ -1088,7 +1088,7 @@ bool SexyAppBase::OpenURL(const std::string &theURL, bool shutdownOnOpen)
 		mShutdownOnURLOpen = shutdownOnOpen;
 		mIsOpeningURL = true;
 		mOpeningURL = theURL;
-		mOpeningURLTime = SDL_GetTicks();
+		mOpeningURLTime = GetTicks();
 
 		if (SDL_OpenURL(theURL.c_str()))
 		{
@@ -2058,7 +2058,7 @@ void SexyAppBase::SEHOccured()
 
 std::string SexyAppBase::GetGameSEHInfo()
 {
-	int aSecLoaded = (SDL_GetTicks() - mTimeLoaded) / 1000;
+	int aSecLoaded = (GetTicks() - mTimeLoaded) / 1000;
 
 	char aTimeStr[16];
 	sprintf(aTimeStr, "%02d:%02d:%02d", (aSecLoaded / 60 / 60), (aSecLoaded / 60) % 60, aSecLoaded % 60);
@@ -2235,7 +2235,7 @@ void SexyAppBase::Redraw()
 			gIsFailing = true;
 		}
 
-		uint32_t aTick = SDL_GetTicks();
+		uint32_t aTick = GetTicks();
 		if ((mActive || (aTick - aRetryTick > 1000 && mIsPhysWindowed)) && (!mMinimized))
 		{
 			aRetryTick = aTick;
@@ -2262,11 +2262,11 @@ void SexyAppBase::Redraw()
 
 			int aResult = InitRenderer();
 
-			//gDebugStream << SDL_GetTicks() << " ReInit..." << std::endl;
+			//gDebugStream << GetTicks() << " ReInit..." << std::endl;
 			/*
 			if ((mIsWindowed) && (aResult == DDInterface::RESULT_INVALID_COLORDEPTH))
 			{
-				//gDebugStream << SDL_GetTicks() << "ReInit Invalid Colordepth" << std::endl;
+				//gDebugStream << GetTicks() << "ReInit Invalid Colordepth" << std::endl;
 				if (!mActive) // don't switch to full screen if not active app
 					return;
 
@@ -2281,7 +2281,7 @@ void SexyAppBase::Redraw()
 			}
 			else if (aResult != DDInterface::RESULT_OK)
 			{
-				//gDebugStream << SDL_GetTicks() << " ReInit Failed" << std::endl;
+				//gDebugStream << GetTicks() << " ReInit Failed" << std::endl;
 				//Fail("Failed to initialize DirectDraw");
 				//Sleep(1000);
 
@@ -2293,14 +2293,14 @@ void SexyAppBase::Redraw()
 			mWidgetManager->mImage = mRenderer->GetScreenImage();
 			mWidgetManager->MarkAllDirty();
 
-			mLastTime = timeGetTime();
+			mLastTime = GetTicks();
 		}
 	}
 	else
 	{
 		if (gIsFailing)
 		{
-			//gDebugStream << SDL_GetTicks() << " Redraw succeeded" << std::endl;
+			//gDebugStream << GetTicks() << " Redraw succeeded" << std::endl;
 			gIsFailing = false;
 			aRetryTick = 0;
 		}
@@ -2453,7 +2453,7 @@ static void CalculateDemoTimeLeft()
 		gDemoTimeLeftImage->PurgeBits();
 	}
 
-	uint32_t aTick = SDL_GetTicks();
+	uint32_t aTick = GetTicks();
 	if (aTick - aLastTick < 1000 / gSexyAppBase->mUpdateMultiplier)
 		return;
 
@@ -2572,7 +2572,7 @@ bool SexyAppBase::DrawDirtyStuff()
 	if (mPlayingDemoBuffer)
 		CalculateDemoTimeLeft();
 
-	uint32_t aStartTime = timeGetTime();
+	uint32_t aStartTime = GetTicks();
 
 	// Update user input and screen saver info
 	static uint32_t aPeriodicTick = 0;
@@ -2606,7 +2606,7 @@ bool SexyAppBase::DrawDirtyStuff()
 
 		mDrawCount++;
 
-		uint32_t aMidTime = timeGetTime();
+		uint32_t aMidTime = GetTicks();
 
 		mFPSCount++;
 		mFPSTime += aMidTime - aStartTime;
@@ -2622,7 +2622,7 @@ bool SexyAppBase::DrawDirtyStuff()
 				g.DrawImage(gDemoTimeLeftImage, mWidth - gDemoTimeLeftImage->GetWidth() - 10, mHeight - gDemoTimeLeftImage->GetHeight() - 15);
 		}
 
-		uint32_t aPreScreenBltTime = timeGetTime();
+		uint32_t aPreScreenBltTime = GetTicks();
 		mLastDrawTick = aPreScreenBltTime;
 
 		Redraw();
@@ -2630,14 +2630,14 @@ bool SexyAppBase::DrawDirtyStuff()
 		// This is our one UpdateFTimeAcc if we are vsynched
 		UpdateFTimeAcc();
 
-		uint32_t aEndTime = timeGetTime();
+		uint32_t aEndTime = GetTicks();
 
 		mScreenBltTime = aEndTime - aPreScreenBltTime;
 
 #ifdef _DEBUG
 		/*if (mFPSTime >= 5000) // Show FPS about every 5 seconds
 		{
-			uint32_t aTickNow = SDL_GetTicks();
+			uint32_t aTickNow = GetTicks();
 
 			OutputDebugString(StrFormat("Theoretical FPS: %d\r\n", (int) (mFPSCount * 1000 / mFPSTime)).c_str());
 			OutputDebugString(StrFormat("Actual      FPS: %d\r\n", (mFPSFlipCount * 1000) / max((aTickNow - mFPSStartTick), 1)).c_str());
@@ -2691,9 +2691,9 @@ void SexyAppBase::LogScreenSaverError(const std::string &theError)
 	if (aFile != NULL)
 	{
 #ifdef _WIN32
-		fprintf(aFile, "%s %s %lu\n", theError.c_str(), _strtime(aBuf), (unsigned long)SDL_GetTicks());
+		fprintf(aFile, "%s %s %lu\n", theError.c_str(), _strtime(aBuf), (unsigned long)GetTicks());
 #else
-		fprintf(aFile, "%s %lu\n", theError.c_str(), (unsigned long)SDL_GetTicks());
+		fprintf(aFile, "%s %lu\n", theError.c_str(), (unsigned long)GetTicks());
 #endif
 		fclose(aFile);
 	}
@@ -2941,7 +2941,7 @@ static int ListDemoMarkers()
 	ret = DialogBoxIndirect(gHInstance, (LPDLGTEMPLATE)hgbl, gSexyAppBase->mHWnd, (DLGPROC)MarkerListDialogProc);
 	GlobalFree(hgbl);
 
-	gSexyAppBase->mLastTime = timeGetTime();
+	gSexyAppBase->mLastTime = GetTicks();
 
 	return ret;*/
 	return 0;
@@ -3114,7 +3114,7 @@ static int DemoJumpToTime()
 	ret = DialogBoxIndirect(gHInstance, (LPDLGTEMPLATE)hgbl, gSexyAppBase->mHWnd, (DLGPROC)JumpToTimeDialogProc);
 	GlobalFree(hgbl);
 
-	gSexyAppBase->mLastTime = timeGetTime();
+	gSexyAppBase->mLastTime = GetTicks();
 
 	return ret;*/
 	return 0;
@@ -3419,7 +3419,7 @@ void SexyAppBase::ShowMemoryUsage()
 	aStr += StrFormat("Num Textures: %d \n\n", aNumTextures);
 
 	MsgBox(aStr, "Video Stats", MESSAGEBOX_BTN_OK);
-	mLastTime = timeGetTime();
+	mLastTime = GetTicks();
 }
 
 bool SexyAppBase::IsAltKeyUsed()
@@ -3452,7 +3452,7 @@ bool SexyAppBase::DebugKeyDown(int theKey)
 			char aBuf[512];
 			sprintf(aBuf, "3D-Mode: %s", Is3DAccelerated() ? "ON" : "OFF");
 			MsgBox(aBuf, "Mode Switch", MESSAGEBOX_BTN_OK);
-			mLastTime = timeGetTime();
+			mLastTime = GetTicks();
 		}
 		else
 			ShowMemoryUsage();
@@ -4194,7 +4194,7 @@ void SexyAppBase::LoadingThreadProcStub(void *theArg)
 
 	aSexyApp->LoadingThreadProc();
 
-	printf("[SexyAppFramework] - Resource Loading Time: %d\n", (int)(SDL_GetTicks() - aSexyApp->mTimeLoaded));
+	printf("[SexyAppFramework] - Resource Loading Time: %d\n", (int)(GetTicks() - aSexyApp->mTimeLoaded));
 
 	aSexyApp->mLoadingThreadCompleted = true;
 }
@@ -4389,7 +4389,7 @@ void SexyAppBase::ProcessSafeDeleteList()
 
 void SexyAppBase::UpdateFTimeAcc()
 {
-	uint32_t aCurTime = timeGetTime();
+	uint32_t aCurTime = GetTicks();
 
 	if (mLastTimeCheck != 0)
 	{
@@ -4409,7 +4409,7 @@ void SexyAppBase::UpdateFTimeAcc()
 
 bool SexyAppBase::Process(bool allowSleep)
 {
-	/*DWORD aTimeNow = SDL_GetTicks();
+	/*DWORD aTimeNow = GetTicks();
 	if (aTimeNow - aLastCheck >= 10000)
 	{
 		OutputDebugString(StrFormat("FUpdates: %d\n", aNumCalls).c_str());
@@ -4447,7 +4447,7 @@ bool SexyAppBase::Process(bool allowSleep)
 				Mute(true);
 			}
 
-			static uint32_t aTick = SDL_GetTicks();
+			static uint32_t aTick = GetTicks();
 			while (mUpdateCount < mFastForwardToUpdateNum || mFastForwardToMarker)
 			{
 				ClearUpdateBacklog();
@@ -4491,11 +4491,11 @@ bool SexyAppBase::Process(bool allowSleep)
 				if (aLastUpdateCount == mUpdateCount)
 					return true;
 
-				uint32_t aNewTick = SDL_GetTicks();
+				uint32_t aNewTick = GetTicks();
 				if (aNewTick - aTick >= 1000 || mFastForwardStep) // let the app draw some
 				{
 					mFastForwardStep = false;
-					aTick = SDL_GetTicks();
+					aTick = GetTicks();
 					DrawDirtyStuff();
 					return true;
 				}
@@ -4513,7 +4513,7 @@ bool SexyAppBase::Process(bool allowSleep)
 	// Make sure we're not paused
 	if ((!mPaused) && (mUpdateMultiplier > 0))
 	{
-		uint32_t aStartTime = timeGetTime();
+		uint32_t aStartTime = GetTicks();
 
 		uint32_t aCurTime = aStartTime;
 		int aCumSleepTime = 0;
@@ -4658,7 +4658,7 @@ bool SexyAppBase::Process(bool allowSleep)
 			// This is to make sure that the title screen doesn't take up any more than
 			// 1/3 of the processor time
 
-			uint32_t anEndTime = timeGetTime();
+			uint32_t anEndTime = GetTicks();
 			int anElapsedTime = (anEndTime - aStartTime) - aCumSleepTime;
 			int aLoadingYieldSleepTime = std::min(250, (anElapsedTime * 2) - aCumSleepTime);
 
@@ -4860,7 +4860,7 @@ void SexyAppBase::Start()
 	int aCount = 0;
 	int aSleepCount = 0;
 
-	uint32_t aStartTime = SDL_GetTicks();
+	uint32_t aStartTime = GetTicks();
 
 	mRunning = true;
 	mLastTime = aStartTime;
@@ -4874,7 +4874,7 @@ void SexyAppBase::Start()
 
 	WaitForLoadingThread();
 
-	printf("[SexyAppFramework] - Seconds       = %g\n", (SDL_GetTicks() - aStartTime) / 1000.0);
+	printf("[SexyAppFramework] - Seconds       = %g\n", (GetTicks() - aStartTime) / 1000.0);
 
 	printf("[SexyAppFramework] - Sleep Count   = %d\n", mSleepCount);
 
@@ -5358,7 +5358,7 @@ void SexyAppBase::Init()
 #endif
 	}
 
-	mRandSeed = SDL_GetTicks();
+	mRandSeed = GetTicks();
 	SRand(mRandSeed);
 
 	// Set up demo recording stuff
@@ -5373,7 +5373,7 @@ void SexyAppBase::Init()
 		}
 	}
 
-	srand(SDL_GetTicks());
+	srand(GetTicks());
 
 	// Let app do something before showing window, or switching to fullscreen mode
 	// NOTE: Moved call to PreDisplayHook above mIsWindowed and GetSystemsMetrics

@@ -394,7 +394,6 @@ void WidgetManager::DrawWidgetsTo(Graphics *g)
 bool WidgetManager::DrawScreen()
 {
 	SEXY_AUTO_PERF("WidgetManager::DrawScreen");
-	//uint32_t start = timeGetTime();
 
 	ModalFlags aModalFlags;
 	InitModalFlags(&aModalFlags);

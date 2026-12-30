@@ -83,7 +83,7 @@ std::string OpenALSoundManager::getErrorString(ALenum theError)
 
 int OpenALSoundManager::FindFreeChannel()
 {
-	uint64_t aTick = SDL_GetTicks();
+	uint64_t aTick = GetTicks();
 	if (aTick - mLastReleaseTick > 1000)
 	{
 		ReleaseFreeChannels();

@@ -78,7 +78,7 @@ VideoWidget::~VideoWidget()
 
 void VideoWidget::Play()
 {
-	mPlayStartTick = SDL_GetTicks();
+	mPlayStartTick = GetTicks();
 }
 
 bool VideoWidget::Playing()
